@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -21,6 +22,7 @@ class JarvisWakeService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var isStopping = false
     private var wakeTriggered = false
+    private var cpuWakeLock: PowerManager.WakeLock? = null
 
     companion object {
         const val ACTION_STOP = "com.t1deedyn.jarvis.STOP_WAKE"
@@ -35,6 +37,7 @@ class JarvisWakeService : Service() {
         createNotificationChannel()
         isRunning = true
         startForeground(NOTIFICATION_ID, buildNotification())
+        acquireCpuWakeLock()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -48,6 +51,15 @@ class JarvisWakeService : Service() {
         }
         startRecognition()
         return START_STICKY
+    }
+
+    private fun acquireCpuWakeLock() {
+        try {
+            val manager = getSystemService(POWER_SERVICE) as PowerManager
+            cpuWakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JARVIS:WakeListener")
+            cpuWakeLock?.setReferenceCounted(false)
+            cpuWakeLock?.acquire(6L * 60L * 60L * 1000L)
+        } catch (_: Exception) { }
     }
 
     private fun startRecognition() {
@@ -134,6 +146,8 @@ class JarvisWakeService : Service() {
         handler.removeCallbacksAndMessages(null)
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) { }
         recognizer = null
+        try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) { }
+        cpuWakeLock = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
