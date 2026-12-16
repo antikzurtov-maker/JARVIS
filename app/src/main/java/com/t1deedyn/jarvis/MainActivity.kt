@@ -159,6 +159,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(spinner)
         val selected = voices.indexOfFirst { it.name == prefs.getString(VOICE_KEY, null) }
         spinner.setSelection(selected.coerceAtLeast(0))
+        val pitchLabel = TextView(this).apply { text = "Высота голоса" }
+        val pitch = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(PITCH_KEY, 0.78f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
+        val rateLabel = TextView(this).apply { text = "Скорость речи" }
+        val rate = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(RATE_KEY, 0.88f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
         profileSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 val (p, r) = when (position) {
@@ -166,15 +170,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     2 -> 1.0f to 1.0f
                     else -> 0.76f to 0.88f
                 }
+                pitch.progress = ((p - 0.5f) * 100).toInt().coerceIn(0, 100)
+                rate.progress = ((r - 0.5f) * 100).toInt().coerceIn(0, 100)
                 engine.setPitch(p); engine.setSpeechRate(r)
                 prefs.edit().putFloat(PITCH_KEY, p).putFloat(RATE_KEY, r).apply()
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
-        val pitchLabel = TextView(this).apply { text = "Высота голоса" }
-        val pitch = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(PITCH_KEY, 0.78f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
-        val rateLabel = TextView(this).apply { text = "Скорость речи" }
-        val rate = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(RATE_KEY, 0.88f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
         layout.addView(pitchLabel); layout.addView(pitch); layout.addView(rateLabel); layout.addView(rate)
         fun scaled(p: Int) = 0.5f + p / 100f
         pitch.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
