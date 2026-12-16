@@ -11,7 +11,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
-import android.view.animation.AnimationUtils
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -93,7 +92,6 @@ class JarvisDashboardView(
         paint.color = cyan
         paint.textSize = dp(12f)
         paint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        paint.letterSpacingCompat = 0f
         canvas.drawText("T1DEEDYN  /  PERSONAL AI", dp(22f), dp(38f), paint)
         paint.color = pale
         paint.textSize = dp(25f)
