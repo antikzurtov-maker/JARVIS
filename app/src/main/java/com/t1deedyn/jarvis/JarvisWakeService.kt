@@ -108,8 +108,10 @@ class JarvisWakeService : Service() {
         }
         try {
             startActivity(launch)
-        } finally {
             stopListeningAndSelf()
+        } catch (_: Exception) {
+            val notification = buildNotification("Вызов услышан. Нажми, чтобы открыть JARVIS.", phrase)
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
         }
     }
 
@@ -146,8 +148,9 @@ class JarvisWakeService : Service() {
             this, 732, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
+        val openIntent = Intent(this, MainActivity::class.java)
         val openPending = PendingIntent.getActivity(
-            this, 733, Intent(this, MainActivity::class.java),
+            this, 733, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
