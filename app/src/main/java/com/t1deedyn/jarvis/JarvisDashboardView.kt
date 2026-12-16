@@ -19,7 +19,7 @@ class JarvisDashboardView(
     private val onAction: (Action) -> Unit
 ) : View(context) {
 
-    enum class Action { MICROPHONE, YOUTUBE, TELEGRAM }
+    enum class Action { MICROPHONE, YOUTUBE, TELEGRAM, VOICE_SETTINGS }
 
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
@@ -244,6 +244,11 @@ class JarvisDashboardView(
             val x = event.x
             val y = event.y
             val micY = h - dp(48f)
+            if (y < dp(58f) && x > w - dp(112f)) {
+                onAction(Action.VOICE_SETTINGS)
+                performClick()
+                return true
+            }
             if (kotlin.math.abs(x - w / 2f) < dp(52f) && kotlin.math.abs(y - micY) < dp(55f)) {
                 onAction(Action.MICROPHONE)
                 performClick()
