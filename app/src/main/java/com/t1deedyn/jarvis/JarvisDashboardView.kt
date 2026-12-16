@@ -65,9 +65,9 @@ class JarvisDashboardView(
         val w = width.toFloat()
         val h = height.toFloat()
         val t = (System.currentTimeMillis() - startedAt) / 1000f
-        canvas.drawRect(0f, 0f, w, h, Paint().apply {
-            shader = LinearGradient(0f, 0f, w, h, bgTop, bgBottom, Shader.TileMode.CLAMP)
-        })
+        paint.shader = LinearGradient(0f, 0f, w, h, bgTop, bgBottom, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
 
         // Subtle technical grid.
         paint.color = Color.argb(18, 95, 190, 220)
