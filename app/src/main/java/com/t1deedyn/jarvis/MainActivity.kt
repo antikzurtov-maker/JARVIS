@@ -17,6 +17,8 @@ import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -37,6 +39,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var activeTimer: android.os.CountDownTimer? = null
     private val prefs by lazy { getSharedPreferences("jarvis_settings", MODE_PRIVATE) }
+    private val aiEngine by lazy { AiConversationEngine(this) }
 
     companion object {
         private const val REQUEST_AUDIO = 410
@@ -147,17 +150,89 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showControlSettings() {
-        val choices = arrayOf("Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.")
+        val choices = arrayOf("Подключить AI", "Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.")
         AlertDialog.Builder(this).setTitle("Панель управления")
             .setItems(choices) { _, index ->
                 when (index) {
-                    0 -> showVoiceSettings()
-                    1 -> showThemeSettings()
-                    2 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.0")
+                    0 -> showAiSettings()
+                    1 -> showVoiceSettings()
+                    2 -> showThemeSettings()
+                    3 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.0")
                         .setMessage("Персональный голосовой помощник. Часть функций работает локально, AI-диалог и интеграции подключаются отдельными модулями.")
                         .setPositiveButton("Закрыть", null).show()
                 }
             }.setNegativeButton("Отмена", null).show()
+    }
+
+
+    private fun showAiSettings() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 4)
+        }
+        fun field(label: String, value: String, hint: String, secret: Boolean = false): EditText {
+            layout.addView(TextView(this).apply { text = label; textSize = 13f })
+            return EditText(this).apply {
+                setSingleLine(true)
+                setText(value)
+                this.hint = hint
+                inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                layout.addView(this)
+            }
+        }
+        val endpoint = field("Адрес API", aiEngine.endpoint(), "https://api.openai.com/v1")
+        val model = field("Модель", aiEngine.model(), "Название модели")
+        val key = field("API-ключ", "", if (aiEngine.hasKey()) "Ключ уже сохранён. Введи новый для замены." else "Вставь свой API-ключ", true)
+        layout.addView(TextView(this).apply {
+            text = "Ключ хранится в зашифрованном виде через Android Keystore. При отправке запроса выбранный AI-сервис получит текст команды и последние сообщения контекста. Без сохранённого ключа запросы не отправляются."
+            textSize = 12f
+        })
+        AlertDialog.Builder(this).setTitle("Подключение AI")
+            .setView(layout)
+            .setPositiveButton("Сохранить") { _, _ ->
+                try {
+                    aiEngine.saveConfiguration(endpoint.text.toString(), model.text.toString(), key.text.toString())
+                    dashboard.setStatus("AI НАСТРОЕН", "Свободный диалог будет обрабатываться AI-сервисом")
+                    speak("Подключение AI сохранено.")
+                } catch (error: Exception) {
+                    Toast.makeText(this, error.message ?: "Проверь настройки AI", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNeutralButton("Удалить ключ") { _, _ ->
+                aiEngine.clearApiKey()
+                dashboard.setStatus("API-КЛЮЧ УДАЛЁН", "Внешние AI-запросы отключены")
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun loadRecentHistory(): List<Pair<String, String>> {
+        return try {
+            val data = JSONArray(prefs.getString(HISTORY_KEY, "[]") ?: "[]")
+            (0 until data.length()).mapNotNull { index ->
+                val item = data.optJSONObject(index) ?: return@mapNotNull null
+                val question = item.optString("user")
+                val answer = item.optString("assistant")
+                if (question.isBlank() || answer.isBlank()) null else question to answer
+            }.takeLast(8)
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun askAi(question: String) {
+        dashboard.setStatus("J.A.R.V.I.S. ДУМАЕТ", "Обрабатываю запрос через подключённый AI")
+        backgroundWorker.execute {
+            val result = try {
+                aiEngine.reply(question, loadMemory(), loadRecentHistory())
+            } catch (error: Exception) {
+                "Не удалось связаться с AI-сервисом. Проверь интернет, адрес API и настройки модели."
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                dashboard.setStatus("ОТВЕТ J.A.R.V.I.S.", result)
+                speak(result)
+                saveHistory(question, result)
+            }
+        }
     }
 
     private fun showThemeSettings() {
@@ -324,7 +399,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
         dashboard.setLastCommand(raw)
         if (command.contains("покажи приложения") || command.contains("открой список приложений")) { showInstalledApps(); return }
-        if (command == "настройки" || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
+        if (command == "настройки" || command.contains("настройки ии") || command.contains("подключи ии") || command.contains("подключить ии") || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
         if (handleDynamicOpen(cleaned, command)) return
         val answer = when {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
@@ -357,11 +432,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("кто ты") || command.contains("представься") -> "Я JARVIS, голосовой помощник. Могу выполнять команды и хранить заметки."
             command.contains("что умеешь") || command.contains("твои функции") -> "Открываю приложения, сообщаю время, запоминаю факты и принимаю голосовые команды. Фоновое пробуждение включается отдельно."
             else -> {
+                if (aiEngine.isConfigured()) {
+                    askAi(raw)
+                    return
+                }
                 val related = loadMemory().filter { item ->
                     item.split(" ").any { word -> word.length > 3 && command.contains(word.lowercase(Locale("ru", "RU"))) }
                 }.takeLast(3)
                 if (related.isNotEmpty()) "Нашёл в памяти связанное: ${related.joinToString(". ")}. Уточни задачу."
-                else "Пока не умею ответить на это. Но уже могу запускать приложения, считать, ставить таймеры, сообщать дату и время, показывать прогноз и запоминать заметки."
+                else "Свободный AI-диалог пока не подключён. Скажи «настройки ИИ», чтобы добавить адрес сервиса и API-ключ."
             }
         }
         dashboard.setStatus("КОМАНДА ОБРАБОТАНА", answer)
