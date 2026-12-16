@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.widget.ArrayAdapter
@@ -26,11 +27,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var dashboard: JarvisDashboardView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var pendingWakePermission = false
     private val prefs by lazy { getSharedPreferences("jarvis_settings", MODE_PRIVATE) }
 
     companion object {
         private const val REQUEST_AUDIO = 410
         private const val REQUEST_SPEECH = 411
+        private const val REQUEST_NOTIFICATIONS = 412
         private const val MEMORY_KEY = "memory_v2"
         private const val HISTORY_KEY = "conversation_history"
         private const val VOICE_KEY = "voice_name"
@@ -105,14 +108,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         stopService(Intent(this, JarvisWakeService::class.java))
                         dashboard.setStatus("ФОНОВОЕ ПРОБУЖДЕНИЕ ВЫКЛЮЧЕНО", "Микрофон освобождён")
                     } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        pendingWakePermission = true
                         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
                     } else {
-                        try {
-                            startForegroundService(Intent(this, JarvisWakeService::class.java))
-                            dashboard.setStatus("ФОНОВОЕ ПРОБУЖДЕНИЕ ВКЛЮЧЕНО", "Скажи «Джарвис», чтобы вызвать помощника")
-                        } catch (e: Exception) {
-                            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ", e.message ?: "Ограничение Android")
-                        }
+                        startWakeService()
                     }
                 } else {
                     AlertDialog.Builder(this).setTitle("Работа микрофона")
@@ -120,6 +119,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         .setPositiveButton("Понятно", null).show()
                 }
             }.setNegativeButton("Закрыть", null).show()
+    }
+
+    private fun startWakeService() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingWakePermission = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            return
+        }
+        try {
+            startForegroundService(Intent(this, JarvisWakeService::class.java))
+            dashboard.setStatus("ФОНОВОЕ ПРОБУЖДЕНИЕ ВКЛЮЧЕНО", "Скажи «Джарвис», чтобы вызвать помощника")
+        } catch (e: Exception) {
+            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ", e.message ?: "Ограничение Android")
+        }
     }
 
     private fun showVoiceSettings() {
@@ -203,8 +216,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_AUDIO && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showWakeSettings()
-        else if (requestCode == REQUEST_AUDIO) dashboard.setStatus("МИКРОФОН НЕ РАЗРЕШЁН", "Включи разрешение в настройках")
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (requestCode == REQUEST_AUDIO) {
+            if (granted && pendingWakePermission) {
+                pendingWakePermission = false
+                startWakeService()
+            } else if (granted) startVoiceInput()
+            else {
+                pendingWakePermission = false
+                dashboard.setStatus("МИКРОФОН НЕ РАЗРЕШЁН", "Включи разрешение в настройках")
+            }
+        } else if (requestCode == REQUEST_NOTIFICATIONS) {
+            pendingWakePermission = false
+            if (granted) startWakeService()
+            else dashboard.setStatus("НУЖНЫ УВЕДОМЛЕНИЯ", "Разреши уведомление для видимого контроля фонового микрофона")
+        }
     }
 
     private fun loadMemory(): MutableList<String> {
