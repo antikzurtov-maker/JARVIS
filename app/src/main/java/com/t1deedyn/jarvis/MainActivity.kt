@@ -11,7 +11,6 @@ import android.net.ConnectivityManager
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
-import org.json.JSONObject
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
