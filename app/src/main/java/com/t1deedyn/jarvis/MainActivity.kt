@@ -103,8 +103,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             JarvisDashboardView.Action.MICROPHONE -> startVoiceInput()
             JarvisDashboardView.Action.APPS -> showInstalledApps()
             JarvisDashboardView.Action.WEATHER -> fetchWeather()
-            JarvisDashboardView.Action.YOUTUBE -> openApp("com.google.android.youtube", "https://www.youtube.com", "Открываю YouTube")
-            JarvisDashboardView.Action.TELEGRAM -> openApp("org.telegram.messenger", "https://t.me", "Открываю Telegram")
             JarvisDashboardView.Action.VOICE_SETTINGS -> showVoiceSettings()
             JarvisDashboardView.Action.WAKE_TOGGLE -> showWakeSettings()
         }
@@ -289,6 +287,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleaned = raw.trim().trimEnd('.', '!', '?')
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
         dashboard.setLastCommand(raw)
+        if (command.contains("покажи приложения") || command.contains("открой список приложений")) { showInstalledApps(); return }
         if (handleDynamicOpen(cleaned, command)) return
         val answer = when {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
