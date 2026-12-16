@@ -6,6 +6,12 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.AlarmClock
+import android.net.ConnectivityManager
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import org.json.JSONObject
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -28,6 +34,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingWakePermission = false
+    private val backgroundWorker = Executors.newSingleThreadExecutor()
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var activeTimer: android.os.CountDownTimer? = null
     private val prefs by lazy { getSharedPreferences("jarvis_settings", MODE_PRIVATE) }
 
     companion object {
@@ -82,8 +91,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun applySavedVoiceSettings() {
         val engine = tts ?: return
-        engine.setPitch(prefs.getFloat(PITCH_KEY, 0.78f).coerceIn(0.5f, 1.5f))
-        engine.setSpeechRate(prefs.getFloat(RATE_KEY, 0.88f).coerceIn(0.5f, 1.5f))
+        engine.setPitch(prefs.getFloat(PITCH_KEY, 0.91f).coerceIn(0.65f, 1.25f))
+        engine.setSpeechRate(prefs.getFloat(RATE_KEY, 0.94f).coerceIn(0.65f, 1.25f))
         prefs.getString(VOICE_KEY, null)?.let { name ->
             engine.voices?.firstOrNull { it.name == name }?.let { engine.voice = it }
         }
@@ -149,7 +158,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 12, 24, 4) }
         val profileSpinner = Spinner(this)
-        val profiles = listOf("Роботизированный", "Низкий спокойный", "Нейтральный")
+        val profiles = listOf("Кинематографичный", "Низкий спокойный", "Естественный")
         profileSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, profiles)
         layout.addView(TextView(this).apply { text = "Профиль звучания" })
         layout.addView(profileSpinner)
@@ -167,9 +176,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         profileSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 val (p, r) = when (position) {
-                    1 -> 0.62f to 0.82f
+                    1 -> 0.82f to 0.88f
                     2 -> 1.0f to 1.0f
-                    else -> 0.76f to 0.88f
+                    else -> 0.91f to 0.94f
                 }
                 pitch.progress = ((p - 0.5f) * 100).toInt().coerceIn(0, 100)
                 rate.progress = ((r - 0.5f) * 100).toInt().coerceIn(0, 100)
@@ -278,6 +287,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val cleaned = raw.trim().trimEnd('.', '!', '?')
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
         dashboard.setLastCommand(raw)
+        if (handleDynamicOpen(cleaned, command)) return
         val answer = when {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
                 val fact = cleaned.substringAfter("запомни", cleaned.substringAfter("сохрани в память", "")).trimStart(' ', ',', ':')
@@ -292,6 +302,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("очисти историю") -> { prefs.edit().remove(HISTORY_KEY).apply(); "История диалога очищена." }
             listOf("youtube", "ютуб", "ютьюб", "видео", "ролик").any(command::contains) -> { openApp("com.google.android.youtube", "https://www.youtube.com", "Открываю YouTube"); return }
             listOf("telegram", "телеграм", "телеграмм", "тг", "сообщения").any(command::contains) -> { openApp("org.telegram.messenger", "https://t.me", "Открываю Telegram"); return }
+            command.contains("какая сегодня дата") || command.contains("какое сегодня число") || command == "дата" -> "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru", "RU")).format(Date())}."
+            command.contains("таймер") -> { startTimerCommand(command); return }
+            command.contains("будильник") -> { openAlarm(); return }
+            command.contains("посчитай") || command.contains("сколько будет") || command.contains("вычисли") -> {
+                val expression = cleaned.substringAfter("посчитай", cleaned.substringAfter("сколько будет", cleaned.substringAfter("вычисли", "")))
+                    .replace("умножить на", "*").replace("разделить на", "/").replace("плюс", "+").replace("минус", "-").replace(",", ".").trim()
+                val value = calculate(expression)
+                if (value == null) "Не смог разобрать пример. Например: посчитай 25 умножить на 4."
+                else "Получается " + value.toString() + "."
+            }
+            command.contains("погода") || command.contains("прогноз") -> { fetchWeather(); return }
             command.contains("время") || command.contains("сколько сейчас") -> "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
             command.contains("привет") || command.contains("здравствуй") || command.contains("добрый день") -> "Здравствуйте. Джарвис к вашим услугам."
             command.contains("как дела") || command.contains("как ты") -> "Все системы работают штатно. Готов выполнить команду."
@@ -302,7 +323,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     item.split(" ").any { word -> word.length > 3 && command.contains(word.lowercase(Locale("ru", "RU"))) }
                 }.takeLast(3)
                 if (related.isNotEmpty()) "Нашёл в памяти связанное: ${related.joinToString(". ")}. Уточни задачу."
-                else "Я понял фразу: $cleaned, но пока не умею выполнить эту задачу. Скажи «открой YouTube», «открой Telegram», «который час» или «запомни …»."
+                else "Пока не умею ответить на это. Но уже могу запускать приложения, считать, ставить таймеры, сообщать дату и время, показывать прогноз и запоминать заметки."
             }
         }
         dashboard.setStatus("КОМАНДА ОБРАБОТАНА", answer)
@@ -326,9 +347,193 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+
+
+    private data class AppEntry(val label: String, val packageName: String)
+
+    @Suppress("DEPRECATION")
+    private fun installedApps(): List<AppEntry> {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(launcher, 0).mapNotNull { item ->
+            val info = item.activityInfo ?: return@mapNotNull null
+            if (info.packageName == packageName) return@mapNotNull null
+            AppEntry(item.loadLabel(packageManager).toString(), info.packageName)
+        }.distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+    }
+
+    private fun normalized(value: String): String = value.lowercase(Locale("ru", "RU"))
+        .replace("ё", "е").replace(Regex("[^\\\\p{L}\\\\p{N} ]"), " ")
+        .replace(Regex("\\\\s+"), " ").trim()
+
+    private fun handleDynamicOpen(cleaned: String, command: String): Boolean {
+        val prefixes = listOf("открой приложение ", "запусти приложение ", "открой ", "запусти ", "включи ")
+        val prefix = prefixes.firstOrNull { command.startsWith(it) } ?: return false
+        val wanted = command.removePrefix(prefix).trim()
+        if (wanted.isBlank()) { speak("Какое приложение открыть?"); return true }
+        val apps = installedApps()
+        val found = apps.firstOrNull { normalized(it.label) == wanted }
+            ?: apps.firstOrNull { normalized(it.label).contains(wanted) }
+            ?: apps.firstOrNull { wanted.contains(normalized(it.label)) && normalized(it.label).length > 2 }
+        if (found == null) {
+            val msg = "Не нашёл приложение " + wanted + ". Скажи «покажи приложения», чтобы увидеть список."
+            dashboard.setStatus("ПРИЛОЖЕНИЕ НЕ НАЙДЕНО", msg); speak(msg); return true
+        }
+        try {
+            val launch = packageManager.getLaunchIntentForPackage(found.packageName)
+            if (launch == null) throw ActivityNotFoundException()
+            startActivity(launch)
+            val msg = "Открываю " + found.label + "."
+            dashboard.setStatus("КОМАНДА ВЫПОЛНЕНА", msg); speak(msg); saveHistory(cleaned, msg)
+        } catch (_: Exception) {
+            speak("Не получилось открыть " + found.label + ".")
+        }
+        return true
+    }
+
+    private fun showInstalledApps() {
+        val apps = installedApps()
+        if (apps.isEmpty()) { speak("Не удалось получить список приложений."); return }
+        AlertDialog.Builder(this).setTitle("Приложения на телефоне")
+            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
+                try {
+                    startActivity(packageManager.getLaunchIntentForPackage(apps[index].packageName))
+                    speak("Открываю " + apps[index].label + ".")
+                } catch (_: Exception) { speak("Не удалось открыть приложение.") }
+            }.setNegativeButton("Закрыть", null).show()
+    }
+
+    private fun fetchWeather() {
+        dashboard.setStatus("ПОЛУЧАЮ ПРОГНОЗ", "Проверяю погоду в Сухуме")
+        speak("Сейчас проверю погоду в Сухуме.")
+        backgroundWorker.execute {
+            try {
+                val endpoint = URL("https://api.open-meteo.com/v1/forecast?latitude=43.0015&longitude=41.0234&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto")
+                val connection = endpoint.openConnection() as HttpURLConnection
+                connection.connectTimeout = 9000
+                connection.readTimeout = 9000
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val root = JSONObject(body)
+                val now = root.getJSONObject("current")
+                val day = root.getJSONObject("daily")
+                val temp = now.getDouble("temperature_2m").toInt()
+                val feels = now.getDouble("apparent_temperature").toInt()
+                val wind = now.getDouble("wind_speed_10m").toInt()
+                val code = now.getInt("weather_code")
+                val high = day.getJSONArray("temperature_2m_max").optDouble(0).toInt()
+                val low = day.getJSONArray("temperature_2m_min").optDouble(0).toInt()
+                val rain = day.getJSONArray("precipitation_probability_max").optInt(0)
+                val sky = when (code) {
+                    0 -> "ясно"
+                    1, 2 -> "небольшая облачность"
+                    3 -> "пасмурно"
+                    45, 48 -> "туман"
+                    51, 53, 55 -> "морось"
+                    61, 63, 65, 80, 81, 82 -> "дождь"
+                    71, 73, 75, 77, 85, 86 -> "снег"
+                    95, 96, 99 -> "гроза"
+                    else -> "переменная облачность"
+                }
+                val answer = "В Сухуме сейчас " + sky + ", " + temp + " градусов. По ощущениям " + feels +
+                    ". Ветер " + wind + " километров в час. Сегодня от " + low + " до " + high +
+                    " градусов, вероятность осадков до " + rain + " процентов."
+                mainHandler.post {
+                    dashboard.setStatus("ПОГОДА • СУХУМ", answer)
+                    speak(answer)
+                    saveHistory("Какая погода?", answer)
+                }
+            } catch (_: Exception) {
+                mainHandler.post {
+                    val message = "Не удалось получить прогноз. Проверь интернет и попробуй ещё раз."
+                    dashboard.setStatus("ПОГОДА НЕДОСТУПНА", message); speak(message)
+                }
+            }
+        }
+    }
+
+    private fun startTimerCommand(command: String) {
+        val match = Regex("(\\\\d+)\\\\s*(секунд|секунды|секунду|сек|минут|минуты|минуту|мин|час|часа|часов)").find(command)
+        if (match == null) { speak("На какое время поставить таймер? Например, на 5 минут."); return }
+        val amount = match.groupValues[1].toLongOrNull() ?: return
+        val unit = match.groupValues[2]
+        val factor = if (unit.startsWith("сек")) 1000L else if (unit.startsWith("мин")) 60000L else 3600000L
+        val duration = (amount * factor).coerceIn(1000L, 86400000L)
+        activeTimer?.cancel()
+        activeTimer = object : android.os.CountDownTimer(duration, 1000L) {
+            override fun onTick(left: Long) {
+                val seconds = left / 1000L
+                val display = if (seconds >= 3600) (seconds / 3600).toString() + " ч " + ((seconds % 3600) / 60) + " мин"
+                    else if (seconds >= 60) (seconds / 60).toString() + " мин " + (seconds % 60) + " сек"
+                    else seconds.toString() + " сек"
+                dashboard.setStatus("ТАЙМЕР", "Осталось " + display)
+            }
+            override fun onFinish() {
+                dashboard.setStatus("ТАЙМЕР ЗАВЕРШЁН", "Время вышло.")
+                speak("Время вышло. Таймер завершён.")
+            }
+        }.start()
+        speak("Таймер запущен.")
+        dashboard.setStatus("ТАЙМЕР ЗАПУЩЕН", "Отсчёт начался.")
+    }
+
+    private fun openAlarm() {
+        try {
+            startActivity(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_SKIP_UI, false))
+            speak("Открываю будильник.")
+        } catch (_: Exception) { speak("На телефоне не найдено приложение часов.") }
+    }
+
+    private fun calculate(source: String): Double? {
+        val input = source.replace(" ", "")
+        if (input.isBlank() || input.any { it !in "0123456789.+-*/()%" }) return null
+        return try {
+            class Parser(val text: String) {
+                var pos = 0
+                fun parse(): Double {
+                    val result = expression()
+                    if (pos != text.length || !result.isFinite()) throw IllegalArgumentException()
+                    return result
+                }
+                fun expression(): Double {
+                    var value = term()
+                    while (pos < text.length && (text[pos] == '+' || text[pos] == '-')) {
+                        val op = text[pos++]; val next = term()
+                        value = if (op == '+') value + next else value - next
+                    }
+                    return value
+                }
+                fun term(): Double {
+                    var value = factor()
+                    while (pos < text.length && (text[pos] == '*' || text[pos] == '/' || text[pos] == '%')) {
+                        val op = text[pos++]; val next = factor()
+                        if ((op == '/' || op == '%') && next == 0.0) throw IllegalArgumentException()
+                        value = when (op) { '*' -> value * next; '/' -> value / next; else -> value % next }
+                    }
+                    return value
+                }
+                fun factor(): Double {
+                    if (pos < text.length && text[pos] == '-') { pos++; return -factor() }
+                    if (pos < text.length && text[pos] == '+') { pos++; return factor() }
+                    if (pos < text.length && text[pos] == '(') {
+                        pos++; val value = expression()
+                        if (pos >= text.length || text[pos++] != ')') throw IllegalArgumentException()
+                        return value
+                    }
+                    val start = pos
+                    while (pos < text.length && (text[pos].isDigit() || text[pos] == '.')) pos++
+                    if (start == pos) throw IllegalArgumentException()
+                    return text.substring(start, pos).toDouble()
+                }
+            }
+            Parser(input).parse()
+        } catch (_: Exception) { null }
+    }
+
     private fun speak(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") }
 
     override fun onDestroy() {
+        activeTimer?.cancel()
+        backgroundWorker.shutdownNow()
         tts?.stop(); tts?.shutdown()
         super.onDestroy()
     }
