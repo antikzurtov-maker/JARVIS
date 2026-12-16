@@ -48,7 +48,12 @@ class JarvisDashboardView(
         invalidate()
     }
 
-    fun setAccentColor(color: Int) {\n        cyan = color\n        accentGlow = Color.argb(48, Color.red(color), Color.green(color), Color.blue(color))\n        accentDark = Color.rgb(Color.red(color) * 45 / 100, Color.green(color) * 45 / 100, Color.blue(color) * 45 / 100)\n        invalidate()\n    }
+    fun setAccentColor(color: Int) {
+        cyan = color
+        accentGlow = Color.argb(48, Color.red(color), Color.green(color), Color.blue(color))
+        accentDark = Color.rgb(Color.red(color) * 45 / 100, Color.green(color) * 45 / 100, Color.blue(color) * 45 / 100)
+        invalidate()
+    }
 
     fun setLastCommand(command: String) {
         lastCommand = command
