@@ -32,6 +32,8 @@ class JarvisDashboardView(
     private val bgTop = Color.rgb(15, 7, 12)
     private val bgBottom = Color.rgb(29, 9, 18)
     private var cyan = Color.rgb(255, 65, 78)
+    private var accentGlow = Color.argb(48, 255, 65, 78)
+    private var accentDark = Color.rgb(110, 22, 35)
     private val pale = Color.rgb(220, 245, 255)
     private val muted = Color.rgb(116, 151, 174)
 
@@ -46,7 +48,7 @@ class JarvisDashboardView(
         invalidate()
     }
 
-    fun setAccentColor(color: Int) { cyan = color; invalidate() }
+    fun setAccentColor(color: Int) {\n        cyan = color\n        accentGlow = Color.argb(48, Color.red(color), Color.green(color), Color.blue(color))\n        accentDark = Color.rgb(Color.red(color) * 45 / 100, Color.green(color) * 45 / 100, Color.blue(color) * 45 / 100)\n        invalidate()\n    }
 
     fun setLastCommand(command: String) {
         lastCommand = command
@@ -126,7 +128,7 @@ class JarvisDashboardView(
         val outer = r * 1.52f * pulse
 
         paint.shader = RadialGradient(cx, cy, outer, intArrayOf(
-            Color.argb(48, 255, 45, 70), Color.argb(14, 210, 25, 55), Color.TRANSPARENT
+            accentGlow, Color.argb(14, Color.red(cyan), Color.green(cyan), Color.blue(cyan)), Color.TRANSPARENT
         ), null, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, outer, paint)
         paint.shader = null
@@ -144,7 +146,7 @@ class JarvisDashboardView(
         paint.style = Paint.Style.FILL
 
         paint.shader = RadialGradient(cx, cy, r, intArrayOf(
-            Color.rgb(145, 35, 55), Color.rgb(55, 15, 29), Color.rgb(16, 7, 15)
+            accentDark, Color.rgb(38, 13, 23), Color.rgb(16, 7, 15)
         ), floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, r, paint)
         paint.shader = null
@@ -155,7 +157,7 @@ class JarvisDashboardView(
         canvas.drawCircle(cx, cy, r * 0.88f, paint)
         paint.style = Paint.Style.FILL
 
-        paint.color = Color.argb(55, 255, 70, 85)
+        paint.color = accentGlow
         canvas.drawCircle(cx, cy, r * 0.69f, paint)
         paint.color = pale
         paint.textAlign = Paint.Align.CENTER
@@ -229,7 +231,7 @@ class JarvisDashboardView(
         val r = dp(25f)
         paint.color = Color.argb(32, 78, 220, 255)
         canvas.drawCircle(cx, cy, r + dp(9f), paint)
-        paint.color = Color.argb(230, 145, 24, 48)
+        paint.color = Color.argb(230, Color.red(cyan) * 60 / 100, Color.green(cyan) * 60 / 100, Color.blue(cyan) * 60 / 100)
         canvas.drawCircle(cx, cy, r, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.3f)
