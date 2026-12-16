@@ -444,6 +444,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (handleMusicRequest(cleaned, command)) return
+        if (handleNavigationRequest(cleaned, command)) return
         if (command == "настройки" || command.contains("настройки ии") || command.contains("подключи ии") || command.contains("подключить ии") || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
         if (handleDynamicOpen(cleaned, command)) return
         val answer = when {
@@ -493,6 +494,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         saveHistory(raw, answer)
     }
 
+
+    private fun handleNavigationRequest(cleaned: String, command: String): Boolean {
+        val prefixes = listOf("проложи маршрут до ", "построй маршрут до ", "навигация до ", "как добраться до ")
+        val prefix = prefixes.firstOrNull { command.startsWith(it) } ?: return false
+        val destination = cleaned.drop(prefix.length).trim()
+        if (destination.isBlank()) {
+            speak("Назови место назначения.")
+            return true
+        }
+        val navigation = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination)))
+        val mapsWeb = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + Uri.encode(destination)))
+        try {
+            if (navigation.resolveActivity(packageManager) != null) startActivity(navigation)
+            else startActivity(mapsWeb)
+            val message = "Открываю маршрут до $destination."
+            dashboard.setStatus("НАВИГАЦИЯ", message)
+            speak(message)
+        } catch (_: Exception) {
+            speak("Не удалось открыть карты. Проверь, установлено ли приложение навигации.")
+        }
+        return true
+    }
 
     private fun handleMusicRequest(cleaned: String, command: String): Boolean {
         val prefixes = listOf("включи песню ", "поставь песню ", "найди песню ", "включи трек ", "найди трек ", "включи исполнителя ", "найди исполнителя ")
