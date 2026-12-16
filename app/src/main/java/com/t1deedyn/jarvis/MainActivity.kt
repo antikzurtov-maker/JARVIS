@@ -101,6 +101,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun onDashboardAction(action: JarvisDashboardView.Action) {
         when (action) {
             JarvisDashboardView.Action.MICROPHONE -> startVoiceInput()
+            JarvisDashboardView.Action.APPS -> showInstalledApps()
+            JarvisDashboardView.Action.WEATHER -> fetchWeather()
             JarvisDashboardView.Action.YOUTUBE -> openApp("com.google.android.youtube", "https://www.youtube.com", "Открываю YouTube")
             JarvisDashboardView.Action.TELEGRAM -> openApp("org.telegram.messenger", "https://t.me", "Открываю Telegram")
             JarvisDashboardView.Action.VOICE_SETTINGS -> showVoiceSettings()
@@ -362,8 +364,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun normalized(value: String): String = value.lowercase(Locale("ru", "RU"))
-        .replace("ё", "е").replace(Regex("[^\\\\p{L}\\\\p{N} ]"), " ")
-        .replace(Regex("\\\\s+"), " ").trim()
+        .replace("ё", "е").replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        .replace(Regex("\\s+"), " ").trim()
 
     private fun handleDynamicOpen(cleaned: String, command: String): Boolean {
         val prefixes = listOf("открой приложение ", "запусти приложение ", "открой ", "запусти ", "включи ")
@@ -452,7 +454,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startTimerCommand(command: String) {
-        val match = Regex("(\\\\d+)\\\\s*(секунд|секунды|секунду|сек|минут|минуты|минуту|мин|час|часа|часов)").find(command)
+        val match = Regex("(\\d+)\\s*(секунд|секунды|секунду|сек|минут|минуты|минуту|мин|час|часа|часов)").find(command)
         if (match == null) { speak("На какое время поставить таймер? Например, на 5 минут."); return }
         val amount = match.groupValues[1].toLongOrNull() ?: return
         val unit = match.groupValues[2]
