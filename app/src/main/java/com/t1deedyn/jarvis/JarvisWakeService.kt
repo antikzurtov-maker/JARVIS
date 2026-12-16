@@ -64,7 +64,11 @@ class JarvisWakeService : Service() {
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
 
                     override fun onError(error: Int) {
-                        scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1600L else 900L)
+                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                            stopListeningAndSelf()
+                        } else {
+                            scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1600L else 900L)
+                        }
                     }
 
                     override fun onResults(results: android.os.Bundle?) {
@@ -146,7 +150,7 @@ class JarvisWakeService : Service() {
         val stopIntent = Intent(this, JarvisWakeService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this, 732, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         )
         val openIntent = Intent(this, MainActivity::class.java).apply {
             wakePhrase?.let { putExtra(MainActivity.EXTRA_WAKE_TEXT, it) }
