@@ -46,8 +46,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
         private const val REQUEST_AUDIO = 410
         private const val REQUEST_SPEECH = 411
-        private const val REQUEST_NOTIFICATIONS = 412
-        private const val MEMORY_KEY = "memory_v2"
+                private const val MEMORY_KEY = "memory_v2"
         private const val HISTORY_KEY = "conversation_history"
         private const val VOICE_KEY = "voice_name"
         private const val PITCH_KEY = "voice_pitch"
@@ -152,15 +151,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showControlSettings() {
-        val choices = arrayOf("Подключить AI", "Уведомления WhatsApp / Telegram", "Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.")
+        val choices = arrayOf("Подключить AI", "Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.")
         AlertDialog.Builder(this).setTitle("Панель управления")
             .setItems(choices) { _, index ->
                 when (index) {
                     0 -> showAiSettings()
-                    1 -> showNotificationAccessSettings()
-                    2 -> showVoiceSettings()
-                    3 -> showThemeSettings()
-                    4 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.0")
+                    1 -> showVoiceSettings()
+                    2 -> showThemeSettings()
+                    3 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.0")
                         .setMessage("Персональный голосовой помощник. Часть функций работает локально, AI-диалог и интеграции подключаются отдельными модулями.")
                         .setPositiveButton("Закрыть", null).show()
                 }
@@ -168,39 +166,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
-
-    private fun hasNotificationAccess(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        return enabled.split(":").any { ComponentName.unflattenFromString(it)?.packageName == packageName }
-    }
-
-    private fun showNotificationAccessSettings() {
-        if (hasNotificationAccess()) {
-            showRecentNotifications()
-            return
-        }
-        AlertDialog.Builder(this).setTitle("Доступ к уведомлениям")
-            .setMessage("Android откроет системные настройки. Разрешение позволит J.A.R.V.I.S. читать только новые уведомления WhatsApp и Telegram, которые отображаются в шторке. История переписок напрямую не открывается. Доступ можно отключить в любой момент.")
-            .setPositiveButton("Открыть настройки") { _, _ ->
-                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                catch (_: Exception) { speak("Не удалось открыть настройки уведомлений.") }
-            }
-            .setNegativeButton("Отмена", null).show()
-    }
-
-    private fun showRecentNotifications() {
-        val items = JarvisNotificationInbox.read(this)
-        if (items.isEmpty()) {
-            val message = "Новых сохранённых уведомлений WhatsApp или Telegram пока нет."
-            dashboard.setStatus("ВХОДЯЩИЕ УВЕДОМЛЕНИЯ", message)
-            speak(message)
-            return
-        }
-        val message = items.take(5).joinToString(". ")
-        dashboard.setStatus("ПОСЛЕДНИЕ УВЕДОМЛЕНИЯ", message)
-        speak(message)
-        saveHistory("Прочитай уведомления", message)
-    }
 
     private fun showAiSettings() {
         val layout = LinearLayout(this).apply {
@@ -436,13 +401,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
         dashboard.setLastCommand(raw)
         if (command.contains("покажи приложения") || command.contains("открой список приложений")) { showInstalledApps(); return }
-        if (command.contains("прочитай уведомления") || command.contains("прочитай сообщения") || command.contains("есть сообщения") || command.contains("новые сообщения")) { showNotificationAccessSettings(); return }
-        if (command.contains("очисти уведомления")) {
-            JarvisNotificationInbox.clear(this)
-            speak("Локально сохранённые уведомления очищены.")
-            dashboard.setStatus("УВЕДОМЛЕНИЯ ОЧИЩЕНЫ", "Локальная копия удалена")
-            return
-        }
         if (handleMusicRequest(cleaned, command)) return
         if (handleNavigationRequest(cleaned, command)) return
         if (command == "настройки" || command.contains("настройки ии") || command.contains("подключи ии") || command.contains("подключить ии") || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
