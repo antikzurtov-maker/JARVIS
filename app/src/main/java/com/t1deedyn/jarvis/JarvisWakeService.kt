@@ -77,11 +77,7 @@ class JarvisWakeService : Service() {
                         }
                     }
 
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {
-                        val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty()
-                        if (partial.contains("джарвис", ignoreCase = true)) activateJarvis(partial)
-                    }
+                    override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
                 })
                 val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
