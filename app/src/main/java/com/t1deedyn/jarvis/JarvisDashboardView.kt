@@ -19,7 +19,7 @@ class JarvisDashboardView(
     private val onAction: (Action) -> Unit
 ) : View(context) {
 
-    enum class Action { MICROPHONE, YOUTUBE, TELEGRAM, VOICE_SETTINGS, WAKE_TOGGLE }
+    enum class Action { MICROPHONE, APPS, WEATHER, VOICE_SETTINGS, WAKE_TOGGLE }
 
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
@@ -108,7 +108,7 @@ class JarvisDashboardView(
         paint.color = cyan
         paint.textSize = dp(9f)
         paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("ALPHA 0.1", right - dp(39f), dp(40f), paint)
+        canvas.drawText("ALPHA 0.3", right - dp(39f), dp(40f), paint)
         paint.textAlign = Paint.Align.LEFT
         paint.color = Color.argb(35, 78, 220, 255)
         canvas.drawRoundRect(RectF(right - dp(78f), dp(55f), right, dp(80f)), dp(12f), dp(12f), paint)
@@ -197,8 +197,8 @@ class JarvisDashboardView(
         val cardW = (w - margin * 2f - gap) / 2f
         val top = h * 0.735f
         val bottom = top + dp(66f)
-        drawCard(canvas, RectF(margin, top, margin + cardW, bottom), "YOUTUBE", "Открыть видео", "▶")
-        drawCard(canvas, RectF(margin + cardW + gap, top, w - margin, bottom), "TELEGRAM", "Открыть чаты", "➤")
+        drawCard(canvas, RectF(margin, top, margin + cardW, bottom), "ПРИЛОЖЕНИЯ", "Все программы телефона", "▦")
+        drawCard(canvas, RectF(margin + cardW + gap, top, w - margin, bottom), "ПОГОДА", "Прогноз на сегодня", "☼")
     }
 
     private fun drawCard(canvas: Canvas, rect: RectF, title: String, subtitle: String, symbol: String) {
@@ -269,7 +269,7 @@ class JarvisDashboardView(
 
             val top = h * 0.735f
             if (y in top..(top + dp(66f))) {
-                if (x < w / 2f) onAction(Action.YOUTUBE) else onAction(Action.TELEGRAM)
+                if (x < w / 2f) onAction(Action.APPS) else onAction(Action.WEATHER)
                 performClick()
                 return true
             }
