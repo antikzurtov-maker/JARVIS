@@ -142,13 +142,15 @@ class JarvisWakeService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(message: String = "Микрофон активен. Скажи «Джарвис».", wakePhrase: String? = null): Notification {
         val stopIntent = Intent(this, JarvisWakeService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this, 732, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
-        val openIntent = Intent(this, MainActivity::class.java)
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            wakePhrase?.let { putExtra(MainActivity.EXTRA_WAKE_TEXT, it) }
+        }
         val openPending = PendingIntent.getActivity(
             this, 733, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
@@ -158,7 +160,7 @@ class JarvisWakeService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("JARVIS ожидает вызова")
-            .setContentText("Микрофон активен. Скажи «Джарвис».")
+            .setContentText(message)
             .setContentIntent(openPending)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Остановить", stopPending)
