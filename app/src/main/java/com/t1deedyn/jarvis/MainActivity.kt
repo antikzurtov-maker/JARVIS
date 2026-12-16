@@ -61,6 +61,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun handleWakeIntent(source: Intent?) {
         val wakeText = source?.getStringExtra(EXTRA_WAKE_TEXT) ?: return
+        stopService(Intent(this, JarvisWakeService::class.java))
         val command = wakeText.replace(Regex("(?i)джарвис[, ]*"), "").trim()
         dashboard.setStatus("ДЖАРВИС АКТИВИРОВАН", "Слушаю вас")
         if (command.isNotBlank()) handleCommand(command)
