@@ -314,7 +314,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 else "Получается " + value.toString() + "."
             }
             command.contains("погода") || command.contains("прогноз") -> { fetchWeather(); return }
-            command.contains("время") || command.contains("сколько сейчас") -> "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
+            command.contains("время") || command.contains("который час") || command.contains("сколько сейчас") -> "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
             command.contains("привет") || command.contains("здравствуй") || command.contains("добрый день") -> "Здравствуйте. Джарвис к вашим услугам."
             command.contains("как дела") || command.contains("как ты") -> "Все системы работают штатно. Готов выполнить команду."
             command.contains("кто ты") || command.contains("представься") -> "Я JARVIS, голосовой помощник. Могу выполнять команды и хранить заметки."
