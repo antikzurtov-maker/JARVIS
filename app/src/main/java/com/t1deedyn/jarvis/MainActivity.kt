@@ -147,13 +147,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 12, 24, 4) }
+        val profileSpinner = Spinner(this)
+        val profiles = listOf("Роботизированный", "Низкий спокойный", "Нейтральный")
+        profileSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, profiles)
+        layout.addView(TextView(this).apply { text = "Профиль звучания" })
+        layout.addView(profileSpinner)
         val spinner = Spinner(this)
         spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            voices.mapIndexed { i, v -> "Вариант ${i + 1} • ${v.locale.displayName}" })
-        layout.addView(TextView(this).apply { text = "Выбор голоса" })
+            voices.mapIndexed { i, v -> "Системный голос ${i + 1} • ${v.locale.displayName}" })
+        layout.addView(TextView(this).apply { text = "Голосовой движок" })
         layout.addView(spinner)
         val selected = voices.indexOfFirst { it.name == prefs.getString(VOICE_KEY, null) }
         spinner.setSelection(selected.coerceAtLeast(0))
+        profileSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                val (p, r) = when (position) {
+                    1 -> 0.62f to 0.82f
+                    2 -> 1.0f to 1.0f
+                    else -> 0.76f to 0.88f
+                }
+                engine.setPitch(p); engine.setSpeechRate(r)
+                prefs.edit().putFloat(PITCH_KEY, p).putFloat(RATE_KEY, r).apply()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
         val pitchLabel = TextView(this).apply { text = "Высота голоса" }
         val pitch = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(PITCH_KEY, 0.78f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
         val rateLabel = TextView(this).apply { text = "Скорость речи" }
