@@ -45,6 +45,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     companion object {
         private const val REQUEST_AUDIO = 410
+        private const val REQUEST_NOTIFICATIONS = 412
         private const val REQUEST_SPEECH = 411
                 private const val MEMORY_KEY = "memory_v2"
         private const val HISTORY_KEY = "conversation_history"
