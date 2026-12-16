@@ -47,6 +47,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         private const val VOICE_KEY = "voice_name"
         private const val PITCH_KEY = "voice_pitch"
         private const val RATE_KEY = "voice_rate"
+        private const val THEME_KEY = "accent_color"
         const val EXTRA_WAKE_TEXT = "com.t1deedyn.jarvis.WAKE_TEXT"
     }
 
@@ -55,6 +56,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.statusBarColor = android.graphics.Color.rgb(5, 9, 18)
         window.navigationBarColor = android.graphics.Color.rgb(5, 9, 18)
         dashboard = JarvisDashboardView(this) { onDashboardAction(it) }
+        dashboard.setAccentColor(prefs.getInt(THEME_KEY, android.graphics.Color.rgb(255, 65, 78)))
         setContentView(dashboard)
         tts = TextToSpeech(this, this)
         dashboard.setStatus("СИСТЕМА ГОТОВА", "Нажми на реактор и произнеси команду")
@@ -102,7 +104,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             JarvisDashboardView.Action.MICROPHONE -> startVoiceInput()
             JarvisDashboardView.Action.APPS -> showInstalledApps()
             JarvisDashboardView.Action.WEATHER -> fetchWeather()
-            JarvisDashboardView.Action.VOICE_SETTINGS -> showVoiceSettings()
+            JarvisDashboardView.Action.VOICE_SETTINGS -> showControlSettings()
             JarvisDashboardView.Action.WAKE_TOGGLE -> showWakeSettings()
         }
     }
@@ -142,6 +144,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (e: Exception) {
             dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ", e.message ?: "Ограничение Android")
         }
+    }
+
+    private fun showControlSettings() {
+        val choices = arrayOf("Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.")
+        AlertDialog.Builder(this).setTitle("Панель управления")
+            .setItems(choices) { _, index ->
+                when (index) {
+                    0 -> showVoiceSettings()
+                    1 -> showThemeSettings()
+                    2 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.0")
+                        .setMessage("Персональный голосовой помощник. Часть функций работает локально, AI-диалог и интеграции подключаются отдельными модулями.")
+                        .setPositiveButton("Закрыть", null).show()
+                }
+            }.setNegativeButton("Отмена", null).show()
+    }
+
+    private fun showThemeSettings() {
+        val names = arrayOf("Красный (по умолчанию)", "Голубой", "Фиолетовый", "Изумрудный", "Золотой")
+        val colors = intArrayOf(
+            android.graphics.Color.rgb(255, 65, 78),
+            android.graphics.Color.rgb(78, 220, 255),
+            android.graphics.Color.rgb(174, 112, 255),
+            android.graphics.Color.rgb(72, 220, 155),
+            android.graphics.Color.rgb(255, 190, 75)
+        )
+        val current = prefs.getInt(THEME_KEY, colors[0])
+        val selected = colors.indexOf(current).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("Цвет интерфейса")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                val color = colors[which]
+                prefs.edit().putInt(THEME_KEY, color).apply()
+                dashboard.setAccentColor(color)
+                dashboard.setStatus("ТЕМА ОБНОВЛЕНА", names[which])
+                dialog.dismiss()
+            }.setNegativeButton("Готово", null).show()
     }
 
     private fun showVoiceSettings() {
