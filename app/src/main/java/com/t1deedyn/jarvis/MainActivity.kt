@@ -324,6 +324,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
         dashboard.setLastCommand(raw)
         if (command.contains("покажи приложения") || command.contains("открой список приложений")) { showInstalledApps(); return }
+        if (command == "настройки" || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
         if (handleDynamicOpen(cleaned, command)) return
         val answer = when {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
