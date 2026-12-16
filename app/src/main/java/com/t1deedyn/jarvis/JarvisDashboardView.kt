@@ -19,7 +19,7 @@ class JarvisDashboardView(
     private val onAction: (Action) -> Unit
 ) : View(context) {
 
-    enum class Action { MICROPHONE, YOUTUBE, TELEGRAM, VOICE_SETTINGS }
+    enum class Action { MICROPHONE, YOUTUBE, TELEGRAM, VOICE_SETTINGS, WAKE_TOGGLE }
 
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
@@ -109,6 +109,13 @@ class JarvisDashboardView(
         paint.textSize = dp(9f)
         paint.textAlign = Paint.Align.CENTER
         canvas.drawText("ALPHA 0.1", right - dp(39f), dp(40f), paint)
+        paint.textAlign = Paint.Align.LEFT
+        paint.color = Color.argb(35, 78, 220, 255)
+        canvas.drawRoundRect(RectF(right - dp(78f), dp(55f), right, dp(80f)), dp(12f), dp(12f), paint)
+        paint.color = cyan
+        paint.textSize = dp(9f)
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText("WAKE", right - dp(39f), dp(71f), paint)
         paint.textAlign = Paint.Align.LEFT
     }
 
@@ -244,8 +251,13 @@ class JarvisDashboardView(
             val x = event.x
             val y = event.y
             val micY = h - dp(48f)
-            if (y < dp(58f) && x > w - dp(112f)) {
+            if (x > w - dp(112f) && y in dp(18f)..dp(52f)) {
                 onAction(Action.VOICE_SETTINGS)
+                performClick()
+                return true
+            }
+            if (x > w - dp(112f) && y in dp(53f)..dp(86f)) {
+                onAction(Action.WAKE_TOGGLE)
                 performClick()
                 return true
             }
