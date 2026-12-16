@@ -29,9 +29,9 @@ class JarvisDashboardView(
     private var statusDetail = "Нажми на реактор и произнеси команду"
     private var lastCommand = "Ожидаю первую команду"
 
-    private val bgTop = Color.rgb(5, 10, 21)
-    private val bgBottom = Color.rgb(8, 20, 36)
-    private val cyan = Color.rgb(78, 220, 255)
+    private val bgTop = Color.rgb(15, 7, 12)
+    private val bgBottom = Color.rgb(29, 9, 18)
+    private var cyan = Color.rgb(255, 65, 78)
     private val pale = Color.rgb(220, 245, 255)
     private val muted = Color.rgb(116, 151, 174)
 
@@ -45,6 +45,8 @@ class JarvisDashboardView(
         statusDetail = detail
         invalidate()
     }
+
+    fun setAccentColor(color: Int) { cyan = color; invalidate() }
 
     fun setLastCommand(command: String) {
         lastCommand = command
@@ -92,7 +94,7 @@ class JarvisDashboardView(
         paint.color = cyan
         paint.textSize = dp(12f)
         paint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        canvas.drawText("T1DEEDYN  /  PERSONAL AI", dp(22f), dp(38f), paint)
+        canvas.drawText("PERSONAL AI  /  SYSTEM ONLINE", dp(22f), dp(38f), paint)
         paint.color = pale
         paint.textSize = dp(25f)
         paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -108,7 +110,7 @@ class JarvisDashboardView(
         paint.color = cyan
         paint.textSize = dp(9f)
         paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("ALPHA 0.3", right - dp(39f), dp(40f), paint)
+        canvas.drawText("J.A.R.V.I.S. 2.0", right - dp(39f), dp(40f), paint)
         paint.textAlign = Paint.Align.LEFT
         paint.color = Color.argb(35, 78, 220, 255)
         canvas.drawRoundRect(RectF(right - dp(78f), dp(55f), right, dp(80f)), dp(12f), dp(12f), paint)
@@ -124,7 +126,7 @@ class JarvisDashboardView(
         val outer = r * 1.52f * pulse
 
         paint.shader = RadialGradient(cx, cy, outer, intArrayOf(
-            Color.argb(42, 35, 190, 255), Color.argb(12, 35, 150, 220), Color.TRANSPARENT
+            Color.argb(48, 255, 45, 70), Color.argb(14, 210, 25, 55), Color.TRANSPARENT
         ), null, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, outer, paint)
         paint.shader = null
@@ -142,7 +144,7 @@ class JarvisDashboardView(
         paint.style = Paint.Style.FILL
 
         paint.shader = RadialGradient(cx, cy, r, intArrayOf(
-            Color.rgb(34, 115, 158), Color.rgb(11, 43, 70), Color.rgb(5, 17, 31)
+            Color.rgb(145, 35, 55), Color.rgb(55, 15, 29), Color.rgb(16, 7, 15)
         ), floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, r, paint)
         paint.shader = null
@@ -153,7 +155,7 @@ class JarvisDashboardView(
         canvas.drawCircle(cx, cy, r * 0.88f, paint)
         paint.style = Paint.Style.FILL
 
-        paint.color = Color.argb(55, 100, 220, 255)
+        paint.color = Color.argb(55, 255, 70, 85)
         canvas.drawCircle(cx, cy, r * 0.69f, paint)
         paint.color = pale
         paint.textAlign = Paint.Align.CENTER
@@ -202,7 +204,7 @@ class JarvisDashboardView(
     }
 
     private fun drawCard(canvas: Canvas, rect: RectF, title: String, subtitle: String, symbol: String) {
-        paint.color = Color.argb(210, 12, 34, 54)
+        paint.color = Color.argb(220, 37, 13, 24)
         canvas.drawRoundRect(rect, dp(15f), dp(15f), paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1f)
@@ -227,7 +229,7 @@ class JarvisDashboardView(
         val r = dp(25f)
         paint.color = Color.argb(32, 78, 220, 255)
         canvas.drawCircle(cx, cy, r + dp(9f), paint)
-        paint.color = Color.argb(220, 20, 105, 145)
+        paint.color = Color.argb(230, 145, 24, 48)
         canvas.drawCircle(cx, cy, r, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.3f)
