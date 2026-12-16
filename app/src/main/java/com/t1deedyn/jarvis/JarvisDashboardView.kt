@@ -117,7 +117,7 @@ class JarvisDashboardView(
         paint.color = cyan
         paint.textSize = dp(9f)
         paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("J.A.R.V.I.S. 2.0", right - dp(39f), dp(40f), paint)
+        canvas.drawText("2.0", right - dp(39f), dp(40f), paint)
         paint.textAlign = Paint.Align.LEFT
         paint.color = Color.argb(35, 78, 220, 255)
         canvas.drawRoundRect(RectF(right - dp(78f), dp(55f), right, dp(80f)), dp(12f), dp(12f), paint)
