@@ -14,6 +14,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
@@ -32,6 +34,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingWakePermission = false
+    private var speechRecognizer: SpeechRecognizer? = null
     private val backgroundWorker = Executors.newSingleThreadExecutor()
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var activeTimer: android.os.CountDownTimer? = null
@@ -41,7 +44,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
         private const val REQUEST_AUDIO = 410
         private const val REQUEST_NOTIFICATIONS = 412
-        private const val REQUEST_SPEECH = 411
         private const val MEMORY_KEY = "memory_v2"
         private const val HISTORY_KEY = "conversation_history"
         private const val VOICE_KEY = "voice_name"
@@ -262,26 +264,81 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             dashboard.setStatus("НУЖЕН ДОСТУП К МИКРОФОНУ", "Разреши запись аудио")
             return
         }
-        val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Слушаю команду")
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            dashboard.setStatus("РАСПОЗНАВАНИЕ НЕДОСТУПНО", "На устройстве нет системного сервиса речи")
+            return
         }
-        try { dashboard.setStatus("СЛУШАЮ", "Произнеси команду"); startActivityForResult(speech, REQUEST_SPEECH) }
-        catch (_: ActivityNotFoundException) { dashboard.setStatus("РАСПОЗНАВАНИЕ НЕДОСТУПНО", "Нет системного сервиса речи") }
+
+        stopService(Intent(this, JarvisWakeService::class.java))
+        releaseSpeechRecognizer()
+        try {
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            speechRecognizer = recognizer
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    dashboard.setStatus("СЛУШАЮ", "Говори на русском языке")
+                }
+
+                override fun onBeginningOfSpeech() {
+                    dashboard.setStatus("РАСПОЗНАЮ РЕЧЬ", "Продолжай говорить")
+                }
+
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() {
+                    dashboard.setStatus("ОБРАБАТЫВАЮ РЕЧЬ", "Проверяю распознанную фразу")
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!partial.isNullOrBlank()) dashboard.setStatus("СЛУШАЮ", partial.take(90))
+                }
+
+                override fun onResults(results: Bundle?) {
+                    val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                    releaseSpeechRecognizer()
+                    if (phrase.isNotBlank()) handleCommand(phrase)
+                    else dashboard.setStatus("НЕ РАСПОЗНАНО", "Попробуй произнести команду ещё раз")
+                }
+
+                override fun onError(error: Int) {
+                    releaseSpeechRecognizer()
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не удалось разобрать речь. Попробуй ещё раз."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Сервис распознавания недоступен без сети."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на использование микрофона."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Сервис речи занят. Повтори через секунду."
+                        else -> "Ошибка распознавания. Код: $error."
+                    }
+                    dashboard.setStatus("ГОЛОСОВОЙ ВВОД ЗАВЕРШЁН", message)
+                }
+            })
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            }
+            dashboard.setStatus("ЗАПУСК МИКРОФОНА", "Подключаю системное распознавание")
+            recognizer.startListening(request)
+        } catch (_: SecurityException) {
+            releaseSpeechRecognizer()
+            dashboard.setStatus("НЕТ ДОСТУПА К МИКРОФОНУ", "Проверь разрешения приложения")
+        } catch (error: Exception) {
+            releaseSpeechRecognizer()
+            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ РЕЧЬ", error.message ?: "Системная ошибка")
+        }
     }
 
-    @Deprecated("System speech recognizer activity")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_SPEECH) {
-            if (resultCode == RESULT_OK) {
-                val phrase = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-                if (phrase.isNotBlank()) handleCommand(phrase) else dashboard.setStatus("НЕ РАСПОЗНАНО", "Попробуй ещё раз")
-            } else dashboard.setStatus("ОЖИДАНИЕ КОМАНДЫ", "Нажми на реактор, чтобы говорить")
-        }
+    private fun releaseSpeechRecognizer() {
+        try {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        } catch (_: Exception) { }
+        speechRecognizer = null
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -640,6 +697,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         activeTimer?.cancel()
+        releaseSpeechRecognizer()
         backgroundWorker.shutdownNow()
         tts?.stop(); tts?.shutdown()
         super.onDestroy()
