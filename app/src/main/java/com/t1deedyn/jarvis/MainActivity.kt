@@ -85,7 +85,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleAssistantIntent(source: Intent?) {
         if (source?.action != ACTION_ASSISTANT_LAUNCH) return
         source.action = Intent.ACTION_MAIN
-        dashboard.setStatus("СИСТЕМНЫЙ ВЫЗОВ", "J.A.R.V.I.S. готов. Нажми микрофон для голосовой команды.")
+        dashboard.setStatus("СИСТЕМНЫЙ ВЫЗОВ", "Запускаю голосовой ввод по системному вызову.")
+        dashboard.postDelayed({ if (!isFinishing) startCommandCapture() }, 350)
     }
 
     private fun handleWakeIntent(source: Intent?) {
