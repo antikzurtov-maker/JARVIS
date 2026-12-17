@@ -374,13 +374,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 else { val m = memoryStore.loadNotes(); m.add(fact); memoryStore.saveNotes(m); "Сохранил. В памяти ${m.size} записей." }
             }
             command.contains("что ты помнишь") || command.contains("покажи память") || command.contains("мои заметки") -> {
-                val m = loadMemory()
+                val m = memoryStore.loadNotes()
                 if (m.isEmpty()) "Память пока пуста." else "В памяти ${m.size} записей. Последние: " + m.takeLast(8).joinToString(". ")
             }
             command.contains("забудь всё") || command.contains("очисти память") -> { memoryStore.saveNotes(emptyList()); "Локальная память очищена." }
             command.startsWith("забудь ") || command.startsWith("удали заметку ") -> {
                 val target = command.removePrefix("забудь ").removePrefix("удали заметку ").trim()
-                val items = loadMemory()
+                val items = memoryStore.loadNotes()
                 val remaining = items.filterNot { it.lowercase(Locale("ru", "RU")).contains(target) }
                 val removed = items.size - remaining.size
                 memoryStore.saveNotes(remaining)
@@ -406,7 +406,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("кто ты") || command.contains("представься") -> "Я JARVIS, голосовой помощник. Могу выполнять команды и хранить заметки."
             command.contains("что умеешь") || command.contains("твои функции") -> "Открываю приложения, сообщаю время, запоминаю факты и принимаю голосовые команды. Фоновое пробуждение включается отдельно."
             else -> {
-                localConversation.reply(raw, loadMemory(), memoryStore.loadHistory())
+                localConversation.reply(raw, memoryStore.loadNotes(), memoryStore.loadHistory())
             }
         }
         dashboard.setStatus("КОМАНДА ОБРАБОТАНА", answer)
@@ -512,7 +512,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (launch == null) throw ActivityNotFoundException()
             startActivity(launch)
             val msg = "Открываю " + found.label + "."
-            dashboard.setStatus("КОМАНДА ВЫПОЛНЕНА", msg); speak(msg); saveHistory(cleaned, msg)
+            dashboard.setStatus("КОМАНДА ВЫПОЛНЕНА", msg); speak(msg); memoryStore.appendHistory(cleaned, msg)
         } catch (_: Exception) {
             speak("Не получилось открыть " + found.label + ".")
         }
@@ -569,7 +569,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 mainHandler.post {
                     dashboard.setStatus("ПОГОДА • СУХУМ", answer)
                     speak(answer)
-                    saveHistory("Какая погода?", answer)
+                    memoryStore.appendHistory("Какая погода?", answer)
                 }
             } catch (_: Exception) {
                 mainHandler.post {
