@@ -97,8 +97,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun applySavedVoiceSettings() {
         val engine = tts ?: return
-        engine.setPitch(prefs.getFloat(PITCH_KEY, 0.91f).coerceIn(0.65f, 1.25f))
-        engine.setSpeechRate(prefs.getFloat(RATE_KEY, 0.94f).coerceIn(0.65f, 1.25f))
+        engine.setPitch(prefs.getFloat(PITCH_KEY, 1.0f).coerceIn(0.65f, 1.25f))
+        engine.setSpeechRate(prefs.getFloat(RATE_KEY, 1.0f).coerceIn(0.65f, 1.25f))
         prefs.getString(VOICE_KEY, null)?.let { name ->
             engine.voices?.firstOrNull { it.name == name }?.let { engine.voice = it }
         }
@@ -208,34 +208,52 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             dashboard.setStatus("ГОЛОС ЗАГРУЖАЕТСЯ", "Попробуй ещё раз через секунду")
             return
         }
-        val voices = engine.voices?.filter { it.locale.language == "ru" }?.sortedBy { it.name } ?: emptyList()
+        val voices = engine.voices?.filter { it.locale.language == "ru" }
+            ?.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.name })
+            ?: emptyList()
         if (voices.isEmpty()) {
             dashboard.setStatus("НЕТ РУССКИХ ГОЛОСОВ", "Установи голосовые данные Android")
+            openTtsSettings()
             return
         }
+
+        fun voiceLabel(voice: android.speech.tts.Voice): String {
+            val readableName = voice.name.replace(Regex("[-_]"), " ")
+                .replace(Regex("\\s+"), " ").take(34)
+            val quality = when {
+                voice.quality >= android.speech.tts.Voice.QUALITY_VERY_HIGH -> "высокое качество"
+                voice.quality >= android.speech.tts.Voice.QUALITY_HIGH -> "хорошее качество"
+                else -> "стандарт"
+            }
+            val connection = if (voice.isNetworkConnectionRequired) " • онлайн" else " • офлайн"
+            return "$readableName • $quality$connection"
+        }
+
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 12, 24, 4) }
         val profileSpinner = Spinner(this)
-        val profiles = listOf("Кинематографичный", "Низкий спокойный", "Естественный")
+        val profiles = listOf("Естественный", "Спокойный низкий", "Бодрый")
         profileSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, profiles)
-        layout.addView(TextView(this).apply { text = "Профиль звучания" })
+        layout.addView(TextView(this).apply { text = "Манера речи" })
         layout.addView(profileSpinner)
+
         val spinner = Spinner(this)
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            voices.mapIndexed { i, v -> "Системный голос ${i + 1} • ${v.locale.displayName}" })
-        layout.addView(TextView(this).apply { text = "Голосовой движок" })
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voices.map(::voiceLabel))
+        layout.addView(TextView(this).apply { text = "Русские голоса Android" })
         layout.addView(spinner)
         val selected = voices.indexOfFirst { it.name == prefs.getString(VOICE_KEY, null) }
         spinner.setSelection(selected.coerceAtLeast(0))
+
         val pitchLabel = TextView(this).apply { text = "Высота голоса" }
-        val pitch = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(PITCH_KEY, 0.78f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
+        val pitch = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(PITCH_KEY, 1.0f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
         val rateLabel = TextView(this).apply { text = "Скорость речи" }
-        val rate = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(RATE_KEY, 0.88f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
+        val rate = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(RATE_KEY, 1.0f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
+
         profileSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 val (p, r) = when (position) {
-                    1 -> 0.82f to 0.88f
-                    2 -> 1.0f to 1.0f
-                    else -> 0.91f to 0.94f
+                    1 -> 0.88f to 0.92f
+                    2 -> 1.04f to 1.06f
+                    else -> 1.0f to 1.0f
                 }
                 pitch.progress = ((p - 0.5f) * 100).toInt().coerceIn(0, 100)
                 rate.progress = ((r - 0.5f) * 100).toInt().coerceIn(0, 100)
@@ -245,31 +263,52 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
         layout.addView(pitchLabel); layout.addView(pitch); layout.addView(rateLabel); layout.addView(rate)
-        fun scaled(p: Int) = 0.5f + p / 100f
+
+        fun scaled(progress: Int) = 0.5f + progress / 100f
         pitch.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(b: SeekBar?, p: Int, user: Boolean) {
-                val v = scaled(p); pitchLabel.text = "Высота голоса: ${(v * 100).toInt()}%"; engine.setPitch(v); prefs.edit().putFloat(PITCH_KEY, v).apply()
+            override fun onProgressChanged(b: SeekBar?, progress: Int, user: Boolean) {
+                val value = scaled(progress)
+                pitchLabel.text = "Высота голоса: ${(value * 100).toInt()}%"
+                engine.setPitch(value); prefs.edit().putFloat(PITCH_KEY, value).apply()
             }
             override fun onStartTrackingTouch(b: SeekBar?) = Unit
             override fun onStopTrackingTouch(b: SeekBar?) = Unit
         })
         rate.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(b: SeekBar?, p: Int, user: Boolean) {
-                val v = scaled(p); rateLabel.text = "Скорость речи: ${(v * 100).toInt()}%"; engine.setSpeechRate(v); prefs.edit().putFloat(RATE_KEY, v).apply()
+            override fun onProgressChanged(b: SeekBar?, progress: Int, user: Boolean) {
+                val value = scaled(progress)
+                rateLabel.text = "Скорость речи: ${(value * 100).toInt()}%"
+                engine.setSpeechRate(value); prefs.edit().putFloat(RATE_KEY, value).apply()
             }
             override fun onStartTrackingTouch(b: SeekBar?) = Unit
             override fun onStopTrackingTouch(b: SeekBar?) = Unit
         })
         spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                voices.getOrNull(position)?.let { engine.voice = it; prefs.edit().putString(VOICE_KEY, it.name).apply() }
+                voices.getOrNull(position)?.let {
+                    engine.voice = it
+                    prefs.edit().putString(VOICE_KEY, it.name).apply()
+                    dashboard.setStatus("ГОЛОС ИЗМЕНЁН", voiceLabel(it).take(48))
+                }
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
-        AlertDialog.Builder(this).setTitle("Голос JARVIS")
-            .setMessage("Выбирай из русских голосов, установленных в Android.")
-            .setView(layout).setPositiveButton("Проверить") { _, _ -> speak("Система голосовой связи активна. Чем могу помочь?") }
+
+        AlertDialog.Builder(this).setTitle("Голос J.A.R.V.I.S.")
+            .setMessage("Список зависит от голосовых пакетов, установленных в Android. Более качественные голоса отмечены отдельно.")
+            .setView(layout)
+            .setPositiveButton("Прослушать") { _, _ -> speak("Привет. Я на связи. Команда принята, сейчас всё сделаем.") }
+            .setNeutralButton("Добавить голоса") { _, _ -> openTtsSettings() }
             .setNegativeButton("Готово", null).show()
+    }
+
+    private fun openTtsSettings() {
+        try {
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+        } catch (_: Exception) {
+            try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            catch (_: Exception) { Toast.makeText(this, "Открой настройки Android и найди «Синтез речи».", Toast.LENGTH_LONG).show() }
+        }
     }
 
     private fun startVoiceInput() {
