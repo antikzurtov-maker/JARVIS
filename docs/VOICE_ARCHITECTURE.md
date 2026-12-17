@@ -42,6 +42,21 @@ Baseline: Android app, Kotlin, minSdk 26, compileSdk/targetSdk 35, version 2.4-a
 4. Keep a system-recognition fallback as an explicit alternative if the offline model is too large or too slow. Do not silently claim offline behavior when the platform recognizer may use a network.
 5. Implement command aliases for Telegram, WhatsApp, TikTok, Instagram and launcher-discovered apps, with deterministic matching and ambiguity handling.
 
+
+### Revised background integration decision
+
+A normal microphone foreground service started from the visible activity can continue user-started capture after the activity is backgrounded, subject to Android and OEM restrictions. However, a foreground service notification alone does not grant a general exemption to launch other apps' activities from the background.
+
+To satisfy the intended assistant behavior as far as Android permits, implement an optional Android Assistant role integration:
+
+- Provide a real `VoiceInteractionService` and its required `VoiceInteractionSessionService` / `VoiceInteractionSession` components.
+- Offer the system `RoleManager.ROLE_ASSISTANT` consent flow. Do not silently change the default assistant.
+- Use the active assistant integration as the system-managed entry point for voice interaction and for launching destination activities through the supported voice-session API.
+- Keep the ordinary in-app / foreground-service mode as a fallback when the user does not choose J.A.R.V.I.S. as the default assistant. Clearly explain that some background launch behavior may be unavailable in this fallback.
+- Investigate whether the device supports a system hotword detector for a custom phrase. If not, use the local Vosk software detector only after confirming it can capture audio reliably in the selected assistant service context. Do not claim DSP-level or guaranteed always-on detection.
+
+The selected `VoiceInteractionService` is kept running by Android to support hotwording. Android's own guidance requires the paired session service/session for a complete assistant implementation. The assistant role is user-selectable and must be requested through the system role-consent flow.
+
 ### State machine
 
 `STOPPED -> STARTING -> WAKE_LISTENING -> COMMAND_LISTENING -> PROCESSING -> SPEAKING -> WAKE_LISTENING`
