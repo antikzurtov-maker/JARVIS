@@ -259,8 +259,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     2 -> 1.04f to 1.06f
                     else -> 1.0f to 1.0f
                 }
-                pitch.progress = ((p - 0.5f) * 100).toInt().coerceIn(0, 100)
-                rate.progress = ((r - 0.5f) * 100).toInt().coerceIn(0, 100)
+                pitch.progress = (((p - 0.65f) / 0.006f).toInt()).coerceIn(0, 100)
+                rate.progress = (((r - 0.65f) / 0.006f).toInt()).coerceIn(0, 100)
                 engine.setPitch(p); engine.setSpeechRate(r)
                 prefs.edit().putFloat(PITCH_KEY, p).putFloat(RATE_KEY, r).apply()
             }
