@@ -385,6 +385,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun handleCommand(raw: String) {
+        dashboard.setLastCommand(raw)
         when (val appCommand = AppCommandParser.parse(raw)) {
             is AppCommand.OpenApp -> { executeOpenApp(appCommand.query, raw); return }
             is AppCommand.CloseApp -> { executeCloseApp(appCommand.query); return }
@@ -395,7 +396,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val cleaned = raw.trim().trimEnd('.', '!', '?')
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
-        dashboard.setLastCommand(raw)
         if (command.contains("покажи приложения") || command.contains("открой список приложений")) { showInstalledApps(); return }
         if (handleMusicRequest(cleaned, command)) return
         if (handleNavigationRequest(cleaned, command)) return
