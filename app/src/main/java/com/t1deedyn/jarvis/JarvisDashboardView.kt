@@ -26,7 +26,7 @@ class JarvisDashboardView(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var startedAt = System.currentTimeMillis()
     private var statusTitle = "СИСТЕМА ГОТОВА"
-    private var statusDetail = "Нажми на реактор и произнеси команду"
+    private var statusDetail = "Нажми один раз, чтобы включить постоянное прослушивание"
     private var lastCommand = "Ожидаю первую команду"
 
     private val bgTop = Color.rgb(15, 7, 12)
@@ -39,7 +39,7 @@ class JarvisDashboardView(
 
     init {
         isClickable = true
-        contentDescription = "JARVIS. Голосовой помощник. Нажми на центральную кнопку, чтобы говорить."
+        contentDescription = "JARVIS. Голосовой помощник. Нажми один раз для постоянного голосового режима."
     }
 
     fun setStatus(title: String, detail: String) {
@@ -117,7 +117,7 @@ class JarvisDashboardView(
         paint.color = cyan
         paint.textSize = dp(9f)
         paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("2.2", right - dp(39f), dp(40f), paint)
+        canvas.drawText("2.3", right - dp(39f), dp(40f), paint)
         paint.textAlign = Paint.Align.LEFT
         paint.color = Color.argb(35, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawRoundRect(RectF(right - dp(78f), dp(55f), right, dp(80f)), dp(12f), dp(12f), paint)
@@ -249,7 +249,7 @@ class JarvisDashboardView(
         canvas.drawText("●", cx, cy + dp(7f), paint)
         paint.color = muted
         paint.textSize = dp(8f)
-        canvas.drawText("НАЖМИ, ЧТОБЫ ГОВОРИТЬ", cx, h - dp(10f), paint)
+        canvas.drawText("ГОЛОСОВОЙ РЕЖИМ", cx, h - dp(10f), paint)
         paint.textAlign = Paint.Align.LEFT
     }
 
