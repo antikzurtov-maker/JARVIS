@@ -119,7 +119,7 @@ class JarvisDashboardView(
         paint.textAlign = Paint.Align.CENTER
         canvas.drawText("2.0", right - dp(39f), dp(40f), paint)
         paint.textAlign = Paint.Align.LEFT
-        paint.color = Color.argb(35, 78, 220, 255)
+        paint.color = Color.argb(35, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawRoundRect(RectF(right - dp(78f), dp(55f), right, dp(80f)), dp(12f), dp(12f), paint)
         paint.color = cyan
         paint.textSize = dp(9f)
@@ -234,7 +234,7 @@ class JarvisDashboardView(
         val cx = w / 2f
         val cy = h - dp(48f)
         val r = dp(25f)
-        paint.color = Color.argb(32, 78, 220, 255)
+        paint.color = Color.argb(32, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawCircle(cx, cy, r + dp(9f), paint)
         paint.color = Color.argb(230, Color.red(cyan) * 60 / 100, Color.green(cyan) * 60 / 100, Color.blue(cyan) * 60 / 100)
         canvas.drawCircle(cx, cy, r, paint)
