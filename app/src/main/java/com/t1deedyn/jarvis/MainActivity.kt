@@ -5,11 +5,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.ComponentName
-import android.provider.Settings
 import android.content.pm.PackageManager
 import android.provider.AlarmClock
-import android.net.ConnectivityManager
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -19,8 +16,6 @@ import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -47,7 +42,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         private const val REQUEST_AUDIO = 410
         private const val REQUEST_NOTIFICATIONS = 412
         private const val REQUEST_SPEECH = 411
-                private const val MEMORY_KEY = "memory_v2"
+        private const val MEMORY_KEY = "memory_v2"
         private const val HISTORY_KEY = "conversation_history"
         private const val VOICE_KEY = "voice_name"
         private const val PITCH_KEY = "voice_pitch"
@@ -348,7 +343,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (command.contains("покажи приложения") || command.contains("открой список приложений")) { showInstalledApps(); return }
         if (handleMusicRequest(cleaned, command)) return
         if (handleNavigationRequest(cleaned, command)) return
-        if (command == "настройки" || command.contains("настройки ии") || command.contains("подключи ии") || command.contains("подключить ии") || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
+        if (command == "настройки" || command.contains("настройки голоса") || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
         if (handleDynamicOpen(cleaned, command)) return
         val answer = when {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
