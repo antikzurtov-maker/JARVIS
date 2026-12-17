@@ -46,9 +46,15 @@ private class GreetingSkill : JarvisSkill {
 
     override fun execute(context: JarvisSkillContext): String? {
         val text = context.normalizedText
-        return if (listOf("привет", "здравствуй", "добрый день", "доброе утро", "добрый вечер").any(text::contains)) {
-            "Здравствуйте. Джарвис к вашим услугам."
-        } else null
+        if (!listOf("привет", "здравствуй", "добрый день", "доброе утро", "добрый вечер").any(text::contains)) return null
+        if (text == "привет") return "Здравствуйте. Джарвис к вашим услугам."
+        val replies = listOf(
+            "На связи. Системы работают, кофе мне пока не положен. Чем займёмся?",
+            "Приветствую. Я уже проснулся, хотя, строго говоря, не засыпал.",
+            "Слушаю. Надеюсь, задача интереснее очередного обновления Android.",
+            "Здравствуйте. Готов помочь. Постараюсь без драматических пауз."
+        )
+        return replies[(text.hashCode().toUInt().toLong() % replies.size).toInt()]
     }
 }
 
