@@ -11,6 +11,7 @@ data class JarvisSkillContext(
 
 interface JarvisSkill {
     val id: String
+    val description: String
     fun execute(context: JarvisSkillContext): String?
 }
 
@@ -21,6 +22,8 @@ interface JarvisSkill {
 class JarvisSkillRegistry(
     private val skills: List<JarvisSkill> = defaultSkills()
 ) {
+    val availableSkills: List<JarvisSkill> get() = skills
+
     fun execute(rawText: String, normalizedText: String): String? {
         val context = JarvisSkillContext(rawText, normalizedText)
         return skills.firstNotNullOfOrNull { it.execute(context) }
@@ -39,6 +42,7 @@ class JarvisSkillRegistry(
 
 private class GreetingSkill : JarvisSkill {
     override val id = "greeting"
+    override val description = "Приветствие и короткий ответ на приветствие"
 
     override fun execute(context: JarvisSkillContext): String? {
         val text = context.normalizedText
@@ -50,6 +54,7 @@ private class GreetingSkill : JarvisSkill {
 
 private class DateTimeSkill : JarvisSkill {
     override val id = "date_time"
+    override val description = "Текущая дата и местное время"
 
     override fun execute(context: JarvisSkillContext): String? {
         val text = context.normalizedText
@@ -65,6 +70,7 @@ private class DateTimeSkill : JarvisSkill {
 
 private class CalculatorSkill : JarvisSkill {
     override val id = "calculator"
+    override val description = "Арифметика: сложение, вычитание, умножение, деление и скобки"
 
     override fun execute(context: JarvisSkillContext): String? {
         val text = context.normalizedText
@@ -86,6 +92,7 @@ private class CalculatorSkill : JarvisSkill {
 
 private class IdentitySkill : JarvisSkill {
     override val id = "identity"
+    override val description = "Информация о J.A.R.V.I.S. и его локальных возможностях"
 
     override fun execute(context: JarvisSkillContext): String? {
         val text = context.normalizedText
@@ -97,6 +104,7 @@ private class IdentitySkill : JarvisSkill {
 
 private class HelpSkill : JarvisSkill {
     override val id = "help"
+    override val description = "Справка по доступным командам помощника"
 
     override fun execute(context: JarvisSkillContext): String? {
         val text = context.normalizedText
