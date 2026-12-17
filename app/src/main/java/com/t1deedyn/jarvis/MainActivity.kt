@@ -34,6 +34,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var pendingWakePermission = false
     private var speechRecognizer: SpeechRecognizer? = null
+    private var continuousListening = false
+    private var activityResumed = false
+    private val listenRestartRunnable = Runnable { if (continuousListening && activityResumed && !isFinishing) startListeningCycle() }
     private val backgroundWorker = Executors.newSingleThreadExecutor()
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var activeTimer: android.os.CountDownTimer? = null
@@ -88,6 +91,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val result = tts?.setLanguage(Locale("ru", "RU"))
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
             applySavedVoiceSettings()
+            engineSetSpeechListener()
         }
     }
 
@@ -269,6 +273,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startVoiceInput() {
+        if (continuousListening) {
+            continuousListening = false
+            mainHandler.removeCallbacks(listenRestartRunnable)
+            releaseSpeechRecognizer()
+            dashboard.setStatus("ГОЛОСОВОЙ РЕЖИМ ВЫКЛЮЧЕН", "Нажми на микрофон, чтобы снова включить постоянное прослушивание")
+            return
+        }
+        continuousListening = true
+        startListeningCycle()
+    }
+
+    private fun startListeningCycle() {
+        if (!continuousListening || !activityResumed || isFinishing) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
             dashboard.setStatus("НУЖЕН ДОСТУП К МИКРОФОНУ", "Разреши запись аудио")
@@ -307,8 +324,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 override fun onResults(results: Bundle?) {
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                     releaseSpeechRecognizer()
-                    if (phrase.isNotBlank()) handleCommand(phrase)
-                    else dashboard.setStatus("НЕ РАСПОЗНАНО", "Попробуй произнести команду ещё раз")
+                    if (phrase.isNotBlank()) {
+                        handleCommand(phrase)
+                        scheduleListeningRestart(5000L)
+                    } else {
+                        dashboard.setStatus("НЕ РАСПОЗНАНО", "Продолжаю слушать")
+                        scheduleListeningRestart(700L)
+                    }
                 }
 
                 override fun onError(error: Int) {
@@ -320,7 +342,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Сервис речи занят. Повтори через секунду."
                         else -> "Ошибка распознавания. Код: $error."
                     }
-                    dashboard.setStatus("ГОЛОСОВОЙ ВВОД ЗАВЕРШЁН", message)
+                    dashboard.setStatus("ГОЛОСОВОЙ РЕЖИМ", message + " Повторно включаю микрофон.")
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        continuousListening = false
+                    } else {
+                        scheduleListeningRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1600L else 900L)
+                    }
                 }
             })
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -341,6 +368,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             releaseSpeechRecognizer()
             dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ РЕЧЬ", error.message ?: "Системная ошибка")
         }
+    }
+
+    private fun scheduleListeningRestart(delay: Long) {
+        if (!continuousListening || !activityResumed || isFinishing) return
+        mainHandler.removeCallbacks(listenRestartRunnable)
+        mainHandler.postDelayed(listenRestartRunnable, delay)
+    }
+
+    private fun engineSetSpeechListener() {
+        tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onError(utteranceId: String?) {
+                mainHandler.post { scheduleListeningRestart(500L) }
+            }
+            override fun onDone(utteranceId: String?) {
+                mainHandler.post { scheduleListeningRestart(550L) }
+            }
+        })
     }
 
     private fun releaseSpeechRecognizer() {
@@ -631,14 +676,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
-    private fun speak(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") }
+    private fun speak(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") else scheduleListeningRestart(900L) }
+
+    override fun onResume() {
+        super.onResume()
+        activityResumed = true
+        if (continuousListening && speechRecognizer == null) scheduleListeningRestart(350L)
+    }
 
     override fun onPause() {
+        activityResumed = false
+        mainHandler.removeCallbacks(listenRestartRunnable)
         releaseSpeechRecognizer()
         super.onPause()
     }
 
     override fun onDestroy() {
+        continuousListening = false
+        mainHandler.removeCallbacksAndMessages(null)
         activeTimer?.cancel()
         releaseSpeechRecognizer()
         backgroundWorker.shutdownNow()
