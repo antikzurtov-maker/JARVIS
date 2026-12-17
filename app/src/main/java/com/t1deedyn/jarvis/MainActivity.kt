@@ -395,7 +395,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("посчитай") || command.contains("сколько будет") || command.contains("вычисли") -> {
                 val expression = cleaned.substringAfter("посчитай", cleaned.substringAfter("сколько будет", cleaned.substringAfter("вычисли", "")))
                     .replace("умножить на", "*").replace("разделить на", "/").replace("плюс", "+").replace("минус", "-").replace(",", ".").trim()
-                val value = calculate(expression)
+                val value = ExpressionCalculator.evaluate(expression)
                 if (value == null) "Не смог разобрать пример. Например: посчитай 25 умножить на 4."
                 else "Получается " + value.toString() + "."
             }
@@ -612,51 +612,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) { speak("На телефоне не найдено приложение часов.") }
     }
 
-    private fun calculate(source: String): Double? {
-        val input = source.replace(" ", "")
-        if (input.isBlank() || input.any { it !in "0123456789.+-*/()%" }) return null
-        return try {
-            class Parser(val text: String) {
-                var pos = 0
-                fun parse(): Double {
-                    val result = expression()
-                    if (pos != text.length || !result.isFinite()) throw IllegalArgumentException()
-                    return result
-                }
-                fun expression(): Double {
-                    var value = term()
-                    while (pos < text.length && (text[pos] == '+' || text[pos] == '-')) {
-                        val op = text[pos++]; val next = term()
-                        value = if (op == '+') value + next else value - next
-                    }
-                    return value
-                }
-                fun term(): Double {
-                    var value = factor()
-                    while (pos < text.length && (text[pos] == '*' || text[pos] == '/' || text[pos] == '%')) {
-                        val op = text[pos++]; val next = factor()
-                        if ((op == '/' || op == '%') && next == 0.0) throw IllegalArgumentException()
-                        value = when (op) { '*' -> value * next; '/' -> value / next; else -> value % next }
-                    }
-                    return value
-                }
-                fun factor(): Double {
-                    if (pos < text.length && text[pos] == '-') { pos++; return -factor() }
-                    if (pos < text.length && text[pos] == '+') { pos++; return factor() }
-                    if (pos < text.length && text[pos] == '(') {
-                        pos++; val value = expression()
-                        if (pos >= text.length || text[pos++] != ')') throw IllegalArgumentException()
-                        return value
-                    }
-                    val start = pos
-                    while (pos < text.length && (text[pos].isDigit() || text[pos] == '.')) pos++
-                    if (start == pos) throw IllegalArgumentException()
-                    return text.substring(start, pos).toDouble()
-                }
-            }
-            Parser(input).parse()
-        } catch (_: Exception) { null }
-    }
 
     private fun speak(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") }
 
