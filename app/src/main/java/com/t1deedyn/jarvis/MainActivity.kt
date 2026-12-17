@@ -13,9 +13,6 @@ import java.util.concurrent.Executors
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
-import android.speech.RecognizerIntent
-import android.speech.RecognitionListener
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
@@ -33,10 +30,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingWakePermission = false
-    private var speechRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var activityResumed = false
-    private val listenRestartRunnable = Runnable { if (continuousListening && activityResumed && !isFinishing) startListeningCycle() }
+    private var voiceReceiverRegistered = false
+    private val voiceReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            when (intent?.action) {
+                VoiceCaptureService.ACTION_STATUS -> dashboard.setStatus(intent.getStringExtra(VoiceCaptureService.EXTRA_TITLE) ?: "ГОЛОСОВОЙ РЕЖИМ", intent.getStringExtra(VoiceCaptureService.EXTRA_DETAIL) ?: "")
+                VoiceCaptureService.ACTION_COMMAND -> intent.getStringExtra(VoiceCaptureService.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let(::handleCommand)
+            }
+        }
+    }
     private val backgroundWorker = Executors.newSingleThreadExecutor()
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var activeTimer: android.os.CountDownTimer? = null
@@ -75,7 +79,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun handleWakeIntent(source: Intent?) {
         val wakeText = source?.getStringExtra(EXTRA_WAKE_TEXT) ?: return
-        stopService(Intent(this, JarvisWakeService::class.java))
+        stopService(Intent(this, VoiceCaptureService::class.java))
         val command = wakeText.replace(Regex("(?i)джарвис[, ]*"), "").trim()
         dashboard.setStatus("ДЖАРВИС АКТИВИРОВАН", "Слушаю вас")
         if (command.isNotBlank()) handleCommand(command)
@@ -115,13 +119,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showWakeSettings() {
-        val running = JarvisWakeService.isRunning
+        val running = VoiceCaptureService.isRunning
         val choices = arrayOf(if (running) "Выключить фоновое пробуждение" else "Включить фоновое пробуждение", "Как это работает")
         AlertDialog.Builder(this).setTitle("Слово пробуждения «Джарвис»")
             .setItems(choices) { _, which ->
                 if (which == 0) {
                     if (running) {
-                        stopService(Intent(this, JarvisWakeService::class.java))
+                        stopService(Intent(this, VoiceCaptureService::class.java))
                         dashboard.setStatus("ФОНОВОЕ ПРОБУЖДЕНИЕ ВЫКЛЮЧЕНО", "Микрофон освобождён")
                     } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                         pendingWakePermission = true
@@ -144,7 +148,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         try {
-            startForegroundService(Intent(this, JarvisWakeService::class.java))
+            startForegroundService(Intent(this, VoiceCaptureService::class.java).setAction(VoiceCaptureService.ACTION_START).putExtra(VoiceCaptureService.EXTRA_MODE, VoiceCaptureService.MODE_WAKE))
             dashboard.setStatus("ФОНОВОЕ ПРОБУЖДЕНИЕ ВКЛЮЧЕНО", "Скажи «Джарвис», чтобы вызвать помощника")
         } catch (e: Exception) {
             dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ", e.message ?: "Ограничение Android")
@@ -316,109 +320,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startVoiceInput() {
-        if (continuousListening) {
-            continuousListening = false
-            mainHandler.removeCallbacks(listenRestartRunnable)
-            releaseSpeechRecognizer()
-            dashboard.setStatus("ГОЛОСОВОЙ РЕЖИМ ВЫКЛЮЧЕН", "Нажми на микрофон, чтобы снова включить постоянное прослушивание")
-            return
-        }
-        continuousListening = true
-        startListeningCycle()
+        if (VoiceCaptureService.isRunning) {
+            stopService(Intent(this, VoiceCaptureService::class.java).setAction(VoiceCaptureService.ACTION_STOP))
+                dashboard.setStatus("ГОЛОСОВОЙ РЕЖИМ ВЫКЛЮЧЕН", "Фоновый микрофон остановлен")
+        } else startCommandCapture()
     }
 
-    private fun startListeningCycle() {
-        if (!continuousListening || !activityResumed || isFinishing) return
+    private fun startCommandCapture() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
-            dashboard.setStatus("НУЖЕН ДОСТУП К МИКРОФОНУ", "Разреши запись аудио")
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            dashboard.setStatus("РАСПОЗНАВАНИЕ НЕДОСТУПНО", "На устройстве нет системного сервиса речи")
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
             return
         }
-
-        stopService(Intent(this, JarvisWakeService::class.java))
-        releaseSpeechRecognizer()
         try {
-            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-            speechRecognizer = recognizer
-            recognizer.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    dashboard.setStatus("СЛУШАЮ", "Говори на русском языке")
-                }
-
-                override fun onBeginningOfSpeech() {
-                    dashboard.setStatus("РАСПОЗНАЮ РЕЧЬ", "Продолжай говорить")
-                }
-
-                override fun onRmsChanged(rmsdB: Float) = Unit
-                override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() {
-                    dashboard.setStatus("ОБРАБАТЫВАЮ РЕЧЬ", "Проверяю распознанную фразу")
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) = Unit
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    if (!partial.isNullOrBlank()) dashboard.setStatus("СЛУШАЮ", partial.take(90))
-                }
-
-                override fun onResults(results: Bundle?) {
-                    val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                    releaseSpeechRecognizer()
-                    if (phrase.isNotBlank()) {
-                        handleCommand(phrase)
-                        scheduleListeningRestart(900L)
-                    } else {
-                        dashboard.setStatus("НЕ РАСПОЗНАНО", "Продолжаю слушать")
-                        scheduleListeningRestart(700L)
-                    }
-                }
-
-                override fun onError(error: Int) {
-                    releaseSpeechRecognizer()
-                    val message = when (error) {
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не удалось разобрать речь. Попробуй ещё раз."
-                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Сервис распознавания недоступен без сети."
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на использование микрофона."
-                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Сервис речи занят. Повтори через секунду."
-                        else -> "Ошибка распознавания. Код: $error."
-                    }
-                    dashboard.setStatus("ГОЛОСОВОЙ РЕЖИМ", message + " Повторно включаю микрофон.")
-                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                        continuousListening = false
-                    } else {
-                        scheduleListeningRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1600L else 900L)
-                    }
-                }
-            })
-            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            }
-            dashboard.setStatus("ЗАПУСК МИКРОФОНА", "Подключаю системное распознавание")
-            recognizer.startListening(request)
-        } catch (_: SecurityException) {
-            releaseSpeechRecognizer()
-            dashboard.setStatus("НЕТ ДОСТУПА К МИКРОФОНУ", "Проверь разрешения приложения")
-        } catch (error: Exception) {
-            releaseSpeechRecognizer()
-            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ РЕЧЬ", (error.message ?: "Системная ошибка") + ". Повторяю запуск.")
-            scheduleListeningRestart(1800L)
+            startForegroundService(Intent(this, VoiceCaptureService::class.java).setAction(VoiceCaptureService.ACTION_START).putExtra(VoiceCaptureService.EXTRA_MODE, VoiceCaptureService.MODE_COMMAND))
+            continuousListening = true
+            dashboard.setStatus("ГОЛОСОВОЙ РЕЖИМ", "Микрофоном управляет отдельный сервис")
+        } catch (e: Exception) {
+            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ", e.message ?: "Ограничение Android")
         }
     }
 
-    private fun scheduleListeningRestart(delay: Long) {
-        if (!continuousListening || !activityResumed || isFinishing) return
-        mainHandler.removeCallbacks(listenRestartRunnable)
-        mainHandler.postDelayed(listenRestartRunnable, delay)
-    }
+    private fun scheduleListeningRestart(delay: Long) = Unit
 
     private fun engineSetSpeechListener() {
         tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
@@ -447,7 +373,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (granted && pendingWakePermission) {
                 pendingWakePermission = false
                 startWakeService()
-            } else if (granted) startVoiceInput()
+            } else if (granted) startCommandCapture()
             else {
                 pendingWakePermission = false
                 dashboard.setStatus("МИКРОФОН НЕ РАЗРЕШЁН", "Включи разрешение в настройках")
@@ -725,13 +651,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (continuousListening && speechRecognizer == null) scheduleListeningRestart(350L)
+        if (!voiceReceiverRegistered) {
+            val filter = android.content.IntentFilter().apply {
+                addAction(VoiceCaptureService.ACTION_STATUS)
+                addAction(VoiceCaptureService.ACTION_COMMAND)
+            }
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(voiceReceiver, filter, RECEIVER_NOT_EXPORTED)
+            else registerReceiver(voiceReceiver, filter)
+            voiceReceiverRegistered = true
+        }
     }
 
     override fun onPause() {
         activityResumed = false
-        mainHandler.removeCallbacks(listenRestartRunnable)
-        releaseSpeechRecognizer()
+        if (voiceReceiverRegistered) {
+            unregisterReceiver(voiceReceiver)
+            voiceReceiverRegistered = false
+        }
         super.onPause()
     }
 
@@ -739,7 +675,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         continuousListening = false
         mainHandler.removeCallbacksAndMessages(null)
         activeTimer?.cancel()
-        releaseSpeechRecognizer()
         backgroundWorker.shutdownNow()
         tts?.stop(); tts?.shutdown()
         super.onDestroy()
