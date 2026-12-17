@@ -38,10 +38,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
             when (intent?.action) {
                 VoiceCaptureService.ACTION_STATUS -> dashboard.setStatus(intent.getStringExtra(VoiceCaptureService.EXTRA_TITLE) ?: "ГОЛОСОВОЙ РЕЖИМ", intent.getStringExtra(VoiceCaptureService.EXTRA_DETAIL) ?: "")
-                VoiceCaptureService.ACTION_COMMAND -> intent.getStringExtra(VoiceCaptureService.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let(::handleCommand)
+                VoiceCaptureService.ACTION_COMMAND -> consumePendingVoiceCommand()
             }
         }
     }
+    private fun consumePendingVoiceCommand() {
+        val queue = getSharedPreferences("jarvis_voice_queue", MODE_PRIVATE)
+        val pending = queue.getString("pending_command", null)?.trim().orEmpty()
+        if (pending.isBlank()) return
+        queue.edit().remove("pending_command").remove("pending_since").apply()
+        handleCommand(pending)
+    }
+
     private val backgroundWorker = Executors.newSingleThreadExecutor()
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var activeTimer: android.os.CountDownTimer? = null
@@ -768,6 +776,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             else registerReceiver(voiceReceiver, filter)
             voiceReceiverRegistered = true
         }
+        consumePendingVoiceCommand()
     }
 
     override fun onPause() {
