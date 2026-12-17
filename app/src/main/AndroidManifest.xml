@@ -42,6 +42,12 @@
         </activity>
 
         <service
+            android:name=".VoiceCaptureService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone" />
+
+        <service
             android:name=".JarvisWakeService"
             android:exported="false"
             android:stopWithTask="false"
