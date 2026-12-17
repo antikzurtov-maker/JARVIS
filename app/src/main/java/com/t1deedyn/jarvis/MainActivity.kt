@@ -361,10 +361,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (m.isEmpty()) "Память пока пуста." else "В памяти ${m.size} записей. Последние: " + m.takeLast(8).joinToString(". ")
             }
             command.contains("забудь всё") || command.contains("очисти память") -> { saveMemory(emptyList()); "Локальная память очищена." }
+            command.startsWith("забудь ") || command.startsWith("удали заметку ") -> {
+                val target = cleaned.substringAfter(" ", "").trim().lowercase(Locale("ru", "RU"))
+                val items = loadMemory()
+                val remaining = items.filterNot { it.lowercase(Locale("ru", "RU")).contains(target) }
+                val removed = items.size - remaining.size
+                saveMemory(remaining)
+                if (removed > 0) "Удалил " + removed + " подходящих заметок." else "Не нашёл заметку с таким текстом."
+            }
             command.contains("очисти историю") -> { prefs.edit().remove(HISTORY_KEY).apply(); "История диалога очищена." }
             listOf("youtube", "ютуб", "ютьюб", "видео", "ролик").any(command::contains) -> { openApp("com.google.android.youtube", "https://www.youtube.com", "Открываю YouTube"); return }
             listOf("telegram", "телеграм", "телеграмм", "тг", "сообщения").any(command::contains) -> { openApp("org.telegram.messenger", "https://t.me", "Открываю Telegram"); return }
-            command.contains("какая сегодня дата") || command.contains("какое сегодня число") || command == "дата" -> "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru", "RU")).format(Date())}."
+            command.contains("какая сегодня дата") || command.contains("какое сегодня число") || command.contains("какая дата") || command.contains("сегодняшняя дата") || command == "дата" -> "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru", "RU")).format(Date())}."
             command.contains("таймер") -> { startTimerCommand(command); return }
             command.contains("будильник") -> { openAlarm(); return }
             command.contains("посчитай") || command.contains("сколько будет") || command.contains("вычисли") -> {
