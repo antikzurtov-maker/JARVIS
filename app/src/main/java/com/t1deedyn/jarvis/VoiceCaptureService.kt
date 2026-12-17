@@ -51,7 +51,14 @@ class VoiceCaptureService : Service() {
   }else{awaiting=false;send(p)}
   h.postDelayed({listen()},850)
  }
- private fun send(p:String){sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_TEXT,p));status("КОМАНДА ПОЛУЧЕНА",p.take(90))}
+ private fun send(p:String){
+  getSharedPreferences("jarvis_voice_queue", MODE_PRIVATE).edit()
+   .putString("pending_command", p)
+   .putLong("pending_since", System.currentTimeMillis())
+   .apply()
+  sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_TEXT,p))
+  status("КОМАНДА ПОЛУЧЕНА",p.take(90))
+ }
  private fun status(t:String,d:String){sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_TITLE,t).putExtra(EXTRA_DETAIL,d));getSystemService(NotificationManager::class.java).notify(ID,notification(d))}
  private fun notification(d:String):Notification{
   val flags=PendingIntent.FLAG_UPDATE_CURRENT or if(Build.VERSION.SDK_INT>=23)PendingIntent.FLAG_IMMUTABLE else 0
