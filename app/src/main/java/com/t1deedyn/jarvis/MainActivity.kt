@@ -158,7 +158,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 when (index) {
                     0 -> showVoiceSettings()
                     1 -> showThemeSettings()
-                    2 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.2")
+                    2 -> AlertDialog.Builder(this).setTitle("J.A.R.V.I.S. 2.3")
                         .setMessage("Локальный голосовой помощник. Команды, память и базовый диалог работают на устройстве. Интернет не требуется для локальных функций.")
                         .setPositiveButton("Закрыть", null).show()
                     3 -> AlertDialog.Builder(this).setTitle("Возможности J.A.R.V.I.S.")
