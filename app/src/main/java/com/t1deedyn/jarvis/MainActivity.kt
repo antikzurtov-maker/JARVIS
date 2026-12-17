@@ -68,6 +68,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         private const val THEME_KEY = "accent_color"
         const val EXTRA_WAKE_TEXT = "com.t1deedyn.jarvis.WAKE_TEXT"
         const val ACTION_ASSISTANT_LAUNCH = "com.t1deedyn.jarvis.ACTION_ASSISTANT_LAUNCH"
+        const val EXTRA_ASSISTANT_COMMAND = "com.t1deedyn.jarvis.EXTRA_ASSISTANT_COMMAND"
+        @Volatile var isUiVisible: Boolean = false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,8 +95,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleAssistantIntent(source: Intent?) {
         if (source?.action != ACTION_ASSISTANT_LAUNCH) return
         source.action = Intent.ACTION_MAIN
-        dashboard.setStatus("СИСТЕМНЫЙ ВЫЗОВ", "Запускаю голосовой ввод по системному вызову.")
-        dashboard.postDelayed({ if (!isFinishing) startCommandCapture() }, 350)
+        val command = source.getStringExtra(EXTRA_ASSISTANT_COMMAND)?.trim().orEmpty()
+        if (command.isNotBlank()) {
+            getSharedPreferences("jarvis_voice_queue", MODE_PRIVATE).edit()
+                .remove("pending_command").remove("pending_since").apply()
+            dashboard.setStatus("КОМАНДА ОТ ПОМОЩНИКА", command)
+            dashboard.postDelayed({ if (!isFinishing) handleCommand(command) }, 180)
+        } else {
+            dashboard.setStatus("СИСТЕМНЫЙ ВЫЗОВ", "Запускаю голосовой ввод по системному вызову.")
+            dashboard.postDelayed({ if (!isFinishing) startCommandCapture() }, 350)
+        }
     }
 
     private fun handleWakeIntent(source: Intent?) {
@@ -767,6 +777,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        isUiVisible = true
         if (!voiceReceiverRegistered) {
             val filter = android.content.IntentFilter().apply {
                 addAction(VoiceCaptureService.ACTION_STATUS)
@@ -781,6 +792,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onPause() {
         activityResumed = false
+        isUiVisible = false
         if (voiceReceiverRegistered) {
             unregisterReceiver(voiceReceiver)
             voiceReceiverRegistered = false
