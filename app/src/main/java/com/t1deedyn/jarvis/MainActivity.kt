@@ -695,6 +695,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun speak(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") }
 
+    override fun onPause() {
+        releaseSpeechRecognizer()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         activeTimer?.cancel()
         releaseSpeechRecognizer()
