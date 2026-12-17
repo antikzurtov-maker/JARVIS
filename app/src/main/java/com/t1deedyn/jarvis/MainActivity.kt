@@ -30,6 +30,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingWakePermission = false
+    private var pendingCommandCapture = false
     private var continuousListening = false
     private var activityResumed = false
     private var voiceReceiverRegistered = false
@@ -332,6 +333,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingCommandCapture = true
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
             return
         }
@@ -358,14 +360,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
-    private fun releaseSpeechRecognizer() {
-        try {
-            speechRecognizer?.cancel()
-            speechRecognizer?.destroy()
-        } catch (_: Exception) { }
-        speechRecognizer = null
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
@@ -379,8 +373,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 dashboard.setStatus("МИКРОФОН НЕ РАЗРЕШЁН", "Включи разрешение в настройках")
             }
         } else if (requestCode == REQUEST_NOTIFICATIONS) {
-            pendingWakePermission = false
-            if (granted) startWakeService()
+            if (granted && pendingCommandCapture) {
+                pendingCommandCapture = false
+                startCommandCapture()
+            } else if (granted) {
+                pendingWakePermission = false
+                startWakeService()
+            }
             else dashboard.setStatus("НУЖНЫ УВЕДОМЛЕНИЯ", "Разреши уведомление для видимого контроля фонового микрофона")
         }
     }
