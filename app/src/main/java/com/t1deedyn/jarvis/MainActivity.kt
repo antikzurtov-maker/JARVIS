@@ -409,7 +409,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             dashboard.setStatus("НЕТ ДОСТУПА К МИКРОФОНУ", "Проверь разрешения приложения")
         } catch (error: Exception) {
             releaseSpeechRecognizer()
-            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ РЕЧЬ", error.message ?: "Системная ошибка")
+            dashboard.setStatus("НЕ УДАЛОСЬ ЗАПУСТИТЬ РЕЧЬ", (error.message ?: "Системная ошибка") + ". Повторяю запуск.")
+            scheduleListeningRestart(1800L)
         }
     }
 
