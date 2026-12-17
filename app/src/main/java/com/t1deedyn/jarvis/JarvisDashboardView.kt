@@ -70,7 +70,7 @@ class JarvisDashboardView(
         paint.shader = null
 
         // Subtle technical grid.
-        paint.color = Color.argb(18, 95, 190, 220)
+        paint.color = Color.argb(18, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         paint.strokeWidth = dp(0.6f)
         val grid = dp(34f)
         var x = 0f
@@ -112,7 +112,7 @@ class JarvisDashboardView(
         canvas.drawText("JUST A RATHER VERY INTELLIGENT SYSTEM", dp(23f), dp(91f), paint)
 
         val right = w - dp(22f)
-        paint.color = Color.argb(35, 78, 220, 255)
+        paint.color = Color.argb(35, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawRoundRect(RectF(right - dp(78f), dp(24f), right, dp(49f)), dp(12f), dp(12f), paint)
         paint.color = cyan
         paint.textSize = dp(9f)
@@ -140,10 +140,10 @@ class JarvisDashboardView(
 
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.2f)
-        paint.color = Color.argb(100, 72, 207, 255)
+        paint.color = Color.argb(100, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawCircle(cx, cy, r * 1.28f, paint)
         paint.strokeWidth = dp(2f)
-        paint.color = Color.argb(165, 82, 222, 255)
+        paint.color = Color.argb(165, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawArc(cx - r * 1.42f, cy - r * 1.42f, cx + r * 1.42f, cy + r * 1.42f,
             (t * 24f) % 360f, 235f, false, paint)
         canvas.drawArc(cx - r * 1.15f, cy - r * 1.15f, cx + r * 1.15f, cy + r * 1.15f,
@@ -158,7 +158,7 @@ class JarvisDashboardView(
 
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1f)
-        paint.color = Color.argb(115, 111, 230, 255)
+        paint.color = Color.argb(115, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawCircle(cx, cy, r * 0.88f, paint)
         paint.style = Paint.Style.FILL
 
@@ -215,7 +215,7 @@ class JarvisDashboardView(
         canvas.drawRoundRect(rect, dp(15f), dp(15f), paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1f)
-        paint.color = Color.argb(85, 78, 220, 255)
+        paint.color = Color.argb(85, Color.red(cyan), Color.green(cyan), Color.blue(cyan))
         canvas.drawRoundRect(rect, dp(15f), dp(15f), paint)
         paint.style = Paint.Style.FILL
         paint.color = cyan
