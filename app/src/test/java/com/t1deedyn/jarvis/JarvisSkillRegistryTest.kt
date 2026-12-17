@@ -24,6 +24,13 @@ class JarvisSkillRegistryTest {
     }
 
     @Test
+    fun exposesUniqueSkillIdsAndDescriptions() {
+        val skills = registry.availableSkills
+        assertEquals(skills.size, skills.map { it.id }.toSet().size)
+        assertEquals(skills.size, skills.count { it.description.isNotBlank() })
+    }
+
+    @Test
     fun leavesUnknownRequestsForOtherHandlers() {
         assertNull(registry.execute("Расскажи о космосе", "расскажи о космосе"))
     }
