@@ -70,7 +70,7 @@ private class CalculatorSkill : JarvisSkill {
         val text = context.normalizedText
         val prefix = listOf("посчитай", "сколько будет", "вычисли").firstOrNull(text::contains) ?: return null
         val start = context.rawText.indexOf(prefix, ignoreCase = true)
-        val expression = if (start >= 0) context.rawText.substring(start + prefix.length) else ""
+        val expression = (if (start >= 0) context.rawText.substring(start + prefix.length) else "")
             .replace("умножить на", "*")
             .replace("разделить на", "/")
             .replace("плюс", "+")
