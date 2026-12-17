@@ -26,7 +26,6 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -40,12 +39,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var activeTimer: android.os.CountDownTimer? = null
     private val prefs by lazy { getSharedPreferences("jarvis_settings", MODE_PRIVATE) }
     private val localConversation by lazy { LocalConversationEngine() }
+    private val memoryStore by lazy { JarvisMemoryStore(this) }
 
     companion object {
         private const val REQUEST_AUDIO = 410
         private const val REQUEST_NOTIFICATIONS = 412
-        private const val MEMORY_KEY = "memory_v2"
-        private const val HISTORY_KEY = "conversation_history"
         private const val VOICE_KEY = "voice_name"
         private const val PITCH_KEY = "voice_pitch"
         private const val RATE_KEY = "voice_rate"
@@ -360,39 +358,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun loadRecentHistory(): List<Pair<String, String>> {
-        return try {
-            val data = JSONArray(prefs.getString(HISTORY_KEY, "[]") ?: "[]")
-            (0 until data.length()).mapNotNull { index ->
-                val item = data.optJSONObject(index) ?: return@mapNotNull null
-                val question = item.optString("user")
-                val answer = item.optString("assistant")
-                if (question.isBlank() || answer.isBlank()) null else question to answer
-            }.takeLast(8)
-        } catch (_: Exception) { emptyList() }
-    }
-
-    private fun loadMemory(): MutableList<String> {
-        return try {
-            val a = JSONArray(prefs.getString(MEMORY_KEY, "[]") ?: "[]")
-            MutableList(a.length()) { i -> a.optString(i) }
-        } catch (_: Exception) { mutableListOf() }
-    }
-
-    private fun saveMemory(items: List<String>) {
-        val a = JSONArray()
-        items.takeLast(500).forEach { a.put(it.take(500)) }
-        prefs.edit().putString(MEMORY_KEY, a.toString()).apply()
-    }
-
-    private fun saveHistory(user: String, assistant: String) {
-        val old = try { JSONArray(prefs.getString(HISTORY_KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        old.put(JSONObject().put("user", user.take(300)).put("assistant", assistant.take(500)).put("time", System.currentTimeMillis()))
-        val trimmed = JSONArray()
-        for (i in (old.length() - 30).coerceAtLeast(0) until old.length()) trimmed.put(old.getJSONObject(i))
-        prefs.edit().putString(HISTORY_KEY, trimmed.toString()).apply()
-    }
-
     private fun handleCommand(raw: String) {
         val cleaned = raw.trim().trimEnd('.', '!', '?')
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
@@ -406,22 +371,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
                 val fact = cleaned.substringAfter("запомни", cleaned.substringAfter("сохрани в память", "")).trimStart(' ', ',', ':')
                 if (fact.isBlank()) "Скажи, что именно сохранить."
-                else { val m = loadMemory(); m.add(fact); saveMemory(m); "Сохранил. В памяти ${m.size} записей." }
+                else { val m = memoryStore.loadNotes(); m.add(fact); memoryStore.saveNotes(m); "Сохранил. В памяти ${m.size} записей." }
             }
             command.contains("что ты помнишь") || command.contains("покажи память") || command.contains("мои заметки") -> {
                 val m = loadMemory()
                 if (m.isEmpty()) "Память пока пуста." else "В памяти ${m.size} записей. Последние: " + m.takeLast(8).joinToString(". ")
             }
-            command.contains("забудь всё") || command.contains("очисти память") -> { saveMemory(emptyList()); "Локальная память очищена." }
+            command.contains("забудь всё") || command.contains("очисти память") -> { memoryStore.saveNotes(emptyList()); "Локальная память очищена." }
             command.startsWith("забудь ") || command.startsWith("удали заметку ") -> {
                 val target = command.removePrefix("забудь ").removePrefix("удали заметку ").trim()
                 val items = loadMemory()
                 val remaining = items.filterNot { it.lowercase(Locale("ru", "RU")).contains(target) }
                 val removed = items.size - remaining.size
-                saveMemory(remaining)
+                memoryStore.saveNotes(remaining)
                 if (removed > 0) "Удалил " + removed + " подходящих заметок." else "Не нашёл заметку с таким текстом."
             }
-            command.contains("очисти историю") -> { prefs.edit().remove(HISTORY_KEY).apply(); "История диалога очищена." }
+            command.contains("очисти историю") -> { memoryStore.clearHistory(); "История диалога очищена." }
             listOf("youtube", "ютуб", "ютьюб", "видео", "ролик").any(command::contains) -> { openApp("com.google.android.youtube", "https://www.youtube.com", "Открываю YouTube"); return }
             listOf("telegram", "телеграм", "телеграмм", "тг", "сообщения").any(command::contains) -> { openApp("org.telegram.messenger", "https://t.me", "Открываю Telegram"); return }
             command.contains("какая сегодня дата") || command.contains("какое сегодня число") || command.contains("какая дата") || command.contains("сегодняшняя дата") || command == "дата" -> "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru", "RU")).format(Date())}."
@@ -441,12 +406,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("кто ты") || command.contains("представься") -> "Я JARVIS, голосовой помощник. Могу выполнять команды и хранить заметки."
             command.contains("что умеешь") || command.contains("твои функции") -> "Открываю приложения, сообщаю время, запоминаю факты и принимаю голосовые команды. Фоновое пробуждение включается отдельно."
             else -> {
-                localConversation.reply(raw, loadMemory(), loadRecentHistory())
+                localConversation.reply(raw, loadMemory(), memoryStore.loadHistory())
             }
         }
         dashboard.setStatus("КОМАНДА ОБРАБОТАНА", answer)
         speak(answer)
-        saveHistory(raw, answer)
+        memoryStore.appendHistory(raw, answer)
     }
 
 
