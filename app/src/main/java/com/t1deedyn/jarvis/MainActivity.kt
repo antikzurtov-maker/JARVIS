@@ -40,6 +40,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val prefs by lazy { getSharedPreferences("jarvis_settings", MODE_PRIVATE) }
     private val localConversation by lazy { LocalConversationEngine() }
     private val memoryStore by lazy { JarvisMemoryStore(this) }
+    private val skillRegistry by lazy { JarvisSkillRegistry() }
 
     companion object {
         private const val REQUEST_AUDIO = 410
@@ -367,6 +368,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (handleNavigationRequest(cleaned, command)) return
         if (command == "настройки" || command.contains("настройки голоса") || command.contains("цвет интерфейса") || command.contains("измени цвет") || command.contains("сменить тему")) { showControlSettings(); return }
         if (handleDynamicOpen(cleaned, command)) return
+        skillRegistry.execute(raw, command)?.let { answer ->
+            dashboard.setStatus("КОМАНДА ОБРАБОТАНА", answer)
+            speak(answer)
+            memoryStore.appendHistory(raw, answer)
+            return
+        }
         val answer = when {
             command.startsWith("запомни ") || command.startsWith("сохрани в память ") -> {
                 val fact = cleaned.substringAfter("запомни", cleaned.substringAfter("сохрани в память", "")).trimStart(' ', ',', ':')
