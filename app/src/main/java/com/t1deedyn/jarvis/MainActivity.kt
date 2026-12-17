@@ -148,7 +148,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showControlSettings() {
-        val choices = arrayOf("Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.", "Возможности помощника")
+        val choices = arrayOf("Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.", "Возможности помощника", "Каталог навыков")
         AlertDialog.Builder(this).setTitle("Панель управления")
             .setItems(choices) { _, index ->
                 when (index) {
@@ -160,11 +160,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     3 -> AlertDialog.Builder(this).setTitle("Возможности J.A.R.V.I.S.")
                         .setMessage("Открытие приложений, погода, время и дата, таймер, будильник, калькулятор, навигация, поиск музыки, заметки и история диалога.")
                         .setPositiveButton("Понятно", null).show()
+                    4 -> showSkillsCatalog()
                 }
             }.setNegativeButton("Отмена", null).show()
     }
 
 
+    private fun showSkillsCatalog() {
+        val descriptions = skillRegistry.availableSkills.map { "• " + it.description }
+        val message = descriptions.joinToString("\n\n") +
+            "\n\nВсе перечисленные навыки работают локально и не отправляют команды на внешний ИИ-сервис."
+        AlertDialog.Builder(this)
+            .setTitle("Навыки J.A.R.V.I.S.")
+            .setMessage(message)
+            .setPositiveButton("Понятно", null)
+            .show()
+    }
 
     private fun showThemeSettings() {
         val names = arrayOf("Красный (по умолчанию)", "Голубой", "Фиолетовый", "Изумрудный", "Золотой")
