@@ -93,7 +93,7 @@ class JarvisDashboardView(
         drawCommandCards(canvas, w, h)
         drawFooter(canvas, w, h)
 
-        postInvalidateDelayed(33)
+        postInvalidateDelayed(50)
     }
 
     private fun drawHeader(canvas: Canvas, w: Float) {
