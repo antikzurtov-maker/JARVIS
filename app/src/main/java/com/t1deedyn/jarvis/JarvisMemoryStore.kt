@@ -22,11 +22,10 @@ class JarvisMemoryStore(context: Context) {
 
     fun saveNotes(notes: List<String>) {
         val array = JSONArray()
-        notes.asSequence()
-            .map { it.trim().take(MAX_NOTE_LENGTH) }
+        notes.map { it.trim().take(MAX_NOTE_LENGTH) }
             .filter { it.isNotBlank() }
             .takeLast(MAX_NOTES)
-            .forEach(array::put)
+            .forEach { array.put(it) }
         prefs.edit().putString(MEMORY_KEY, array.toString()).apply()
     }
 
@@ -60,7 +59,7 @@ class JarvisMemoryStore(context: Context) {
         val trimmed = JSONArray()
         val start = (old.length() - MAX_HISTORY_ENTRIES).coerceAtLeast(0)
         for (index in start until old.length()) {
-            old.optJSONObject(index)?.let(trimmed::put)
+            old.optJSONObject(index)?.let { trimmed.put(it) }
         }
         prefs.edit().putString(HISTORY_KEY, trimmed.toString()).apply()
     }
