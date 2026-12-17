@@ -362,7 +362,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             command.contains("забудь всё") || command.contains("очисти память") -> { saveMemory(emptyList()); "Локальная память очищена." }
             command.startsWith("забудь ") || command.startsWith("удали заметку ") -> {
-                val target = cleaned.removePrefix("забудь ").removePrefix("удали заметку ").trim().lowercase(Locale("ru", "RU"))
+                val target = command.removePrefix("забудь ").removePrefix("удали заметку ").trim()
                 val items = loadMemory()
                 val remaining = items.filterNot { it.lowercase(Locale("ru", "RU")).contains(target) }
                 val removed = items.size - remaining.size
