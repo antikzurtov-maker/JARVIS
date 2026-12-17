@@ -244,12 +244,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         spinner.setSelection(selected.coerceAtLeast(0))
 
         val pitchLabel = TextView(this).apply { text = "Высота голоса" }
-        val pitch = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(PITCH_KEY, 1.0f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
+        val pitch = SeekBar(this).apply { max = 100; progress = (((prefs.getFloat(PITCH_KEY, 1.0f).coerceIn(0.65f, 1.25f) - 0.65f) / 0.60f) * 100).toInt() }
         val rateLabel = TextView(this).apply { text = "Скорость речи" }
-        val rate = SeekBar(this).apply { max = 100; progress = ((prefs.getFloat(RATE_KEY, 1.0f) - 0.5f) * 100).toInt().coerceIn(0, 100) }
+        val rate = SeekBar(this).apply { max = 100; progress = (((prefs.getFloat(RATE_KEY, 1.0f).coerceIn(0.65f, 1.25f) - 0.65f) / 0.60f) * 100).toInt() }
+        pitchLabel.text = "Высота голоса: ${(prefs.getFloat(PITCH_KEY, 1.0f).coerceIn(0.65f, 1.25f) * 100).toInt()}%"
+        rateLabel.text = "Скорость речи: ${(prefs.getFloat(RATE_KEY, 1.0f).coerceIn(0.65f, 1.25f) * 100).toInt()}%"
+        var ignoreInitialProfileSelection = true
 
         profileSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (ignoreInitialProfileSelection) { ignoreInitialProfileSelection = false; return }
                 val (p, r) = when (position) {
                     1 -> 0.88f to 0.92f
                     2 -> 1.04f to 1.06f
@@ -264,7 +268,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         layout.addView(pitchLabel); layout.addView(pitch); layout.addView(rateLabel); layout.addView(rate)
 
-        fun scaled(progress: Int) = 0.5f + progress / 100f
+        fun scaled(progress: Int) = 0.65f + progress * 0.006f
         pitch.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(b: SeekBar?, progress: Int, user: Boolean) {
                 val value = scaled(progress)
@@ -365,7 +369,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     releaseSpeechRecognizer()
                     if (phrase.isNotBlank()) {
                         handleCommand(phrase)
-                        scheduleListeningRestart(5000L)
+                        scheduleListeningRestart(900L)
                     } else {
                         dashboard.setStatus("НЕ РАСПОЗНАНО", "Продолжаю слушать")
                         scheduleListeningRestart(700L)
