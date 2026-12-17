@@ -35,6 +35,7 @@ class LocalConversationEngineTest {
     @Test
     fun clearlyExplainsLocalLimitations() {
         val answer = engine.reply("Расскажи про квантовую хромодинамику", emptyList(), emptyList())
-        assertTrue(answer.contains("свободных вопросов"))
+        assertTrue(answer.contains("свободные вопросы"))
+        assertTrue(answer.contains("языковой модели"))
     }
 }
