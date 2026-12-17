@@ -57,6 +57,10 @@ class VoiceCaptureService : Service() {
    .putLong("pending_since", System.currentTimeMillis())
    .apply()
   sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_TEXT,p))
+  if (!MainActivity.isUiVisible) {
+   val opened = JarvisVoiceInteractionService.requestCommandSession()
+   if (!opened) status("КОМАНДА СОХРАНЕНА", "Открой J.A.R.V.I.S., чтобы выполнить: "+p.take(55))
+  }
   status("КОМАНДА ПОЛУЧЕНА",p.take(90))
  }
  private fun status(t:String,d:String){sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_TITLE,t).putExtra(EXTRA_DETAIL,d));getSystemService(NotificationManager::class.java).notify(ID,notification(d))}
