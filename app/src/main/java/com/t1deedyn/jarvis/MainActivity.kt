@@ -385,6 +385,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun handleCommand(raw: String) {
+        when (val appCommand = AppCommandParser.parse(raw)) {
+            is AppCommand.OpenApp -> { executeOpenApp(appCommand.query, raw); return }
+            is AppCommand.CloseApp -> { executeCloseApp(appCommand.query); return }
+            AppCommand.GoHome -> { goHome(); return }
+            AppCommand.GoBack -> { onBackPressed(); return }
+            null -> Unit
+        }
+
         val cleaned = raw.trim().trimEnd('.', '!', '?')
         val command = cleaned.lowercase(Locale("ru", "RU")).replace(Regex("[,!?]+"), " ").replace(Regex("\\s+"), " ")
         dashboard.setLastCommand(raw)
@@ -526,29 +534,76 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         .replace("ё", "е").replace(Regex("[^\\p{L}\\p{N} ]"), " ")
         .replace(Regex("\\s+"), " ").trim()
 
-    private fun handleDynamicOpen(cleaned: String, command: String): Boolean {
-        val prefixes = listOf("открой приложение ", "запусти приложение ", "открой ", "запусти ", "включи ")
-        val prefix = prefixes.firstOrNull { command.startsWith(it) } ?: return false
-        val wanted = command.removePrefix(prefix).trim()
-        if (wanted.isBlank()) { speak("Какое приложение открыть?"); return true }
-        val apps = installedApps()
-        val found = apps.firstOrNull { normalized(it.label) == wanted }
-            ?: apps.firstOrNull { normalized(it.label).contains(wanted) }
-            ?: apps.firstOrNull { wanted.contains(normalized(it.label)) && normalized(it.label).length > 2 }
-        if (found == null) {
-            val msg = "Не нашёл приложение " + wanted + ". Скажи «покажи приложения», чтобы увидеть список."
-            dashboard.setStatus("ПРИЛОЖЕНИЕ НЕ НАЙДЕНО", msg); speak(msg); return true
+    private fun executeOpenApp(query: String, originalCommand: String) {
+        val canonical = AppTargetResolver.canonicalName(query)
+        val candidates = AppTargetResolver.packageCandidates(query)
+        val installed = candidates.firstNotNullOfOrNull { pkg ->
+            packageManager.getLaunchIntentForPackage(pkg)?.let { pkg to it }
+        }
+        val app = if (installed != null) {
+            val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(installed.first, 0)).toString() } catch (_: Exception) { canonical }
+            AppEntry(label, installed.first)
+        } else {
+            val apps = installedApps()
+            apps.firstOrNull { normalized(it.label) == canonical }
+                ?: apps.firstOrNull { normalized(it.label) == normalized(query) }
+                ?: apps.firstOrNull { normalized(it.label).contains(canonical) && canonical.length > 2 }
+                ?: apps.firstOrNull { normalized(it.label).contains(normalized(query)) && normalized(query).length > 2 }
+        }
+        if (app == null) {
+            val display = when (canonical) {
+                "telegram" -> "Telegram"
+                "whatsapp" -> "WhatsApp"
+                "whatsapp business" -> "WhatsApp Business"
+                "tiktok" -> "TikTok"
+                "instagram" -> "Instagram"
+                else -> query
+            }
+            val message = "$display не найдено среди установленных приложений."
+            dashboard.setStatus("ПРИЛОЖЕНИЕ НЕ НАЙДЕНО", message)
+            speak(message)
+            memoryStore.appendHistory(originalCommand, message)
+            return
         }
         try {
-            val launch = packageManager.getLaunchIntentForPackage(found.packageName)
-            if (launch == null) throw ActivityNotFoundException()
+            val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: throw ActivityNotFoundException()
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launch)
-            val msg = "Открываю " + found.label + "."
-            dashboard.setStatus("КОМАНДА ВЫПОЛНЕНА", msg); speak(msg); memoryStore.appendHistory(cleaned, msg)
+            val message = "Открываю ${app.label}."
+            dashboard.setStatus("КОМАНДА ВЫПОЛНЕНА", message)
+            speak(message)
+            memoryStore.appendHistory(originalCommand, message)
         } catch (_: Exception) {
-            speak("Не получилось открыть " + found.label + ".")
+            val message = "Не получилось открыть ${app.label}. Проверь, доступно ли приложение."
+            dashboard.setStatus("НЕ УДАЛОСЬ ОТКРЫТЬ", message)
+            speak(message)
         }
-        return true
+    }
+
+    private fun executeCloseApp(query: String) {
+        val canonical = AppTargetResolver.canonicalName(query)
+        val display = when (canonical) {
+            "telegram" -> "Telegram"
+            "whatsapp" -> "WhatsApp"
+            "whatsapp business" -> "WhatsApp Business"
+            "tiktok" -> "TikTok"
+            "instagram" -> "Instagram"
+            else -> query
+        }
+        val message = "Android не разрешает помощнику принудительно завершать $display. Возвращаю на главный экран."
+        dashboard.setStatus("СВОРАЧИВАЮ ПРИЛОЖЕНИЕ", message)
+        speak(message)
+        goHome()
+    }
+
+    private fun goHome() {
+        try {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(home)
+        } catch (_: Exception) {
+            dashboard.setStatus("НЕ УДАЛОСЬ ПЕРЕЙТИ ДОМОЙ", "Android не предоставил главный экран")
+        }
     }
 
     private fun showInstalledApps() {
