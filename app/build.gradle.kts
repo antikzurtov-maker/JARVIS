@@ -11,8 +11,8 @@ android {
         applicationId = "com.t1deedyn.jarvis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.1-alpha"
+        versionCode = 6
+        versionName = "2.2-alpha"
     }
 
     compileOptions {
