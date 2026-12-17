@@ -41,7 +41,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt ${attempt}/4"
-            if gradle --no-daemon --max-workers=2 :app:assembleDebug; then
+            if gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug; then
               exit 0
             fi
             if [ "${attempt}" -lt 4 ]; then
