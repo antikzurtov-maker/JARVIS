@@ -53,11 +53,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
         private const val REQUEST_AUDIO = 410
         private const val REQUEST_NOTIFICATIONS = 412
+        private const val REQUEST_ASSISTANT_ROLE = 413
         private const val VOICE_KEY = "voice_name"
         private const val PITCH_KEY = "voice_pitch"
         private const val RATE_KEY = "voice_rate"
         private const val THEME_KEY = "accent_color"
         const val EXTRA_WAKE_TEXT = "com.t1deedyn.jarvis.WAKE_TEXT"
+        const val ACTION_ASSISTANT_LAUNCH = "com.t1deedyn.jarvis.ACTION_ASSISTANT_LAUNCH"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,12 +72,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         dashboard.setStatus("СИСТЕМА ГОТОВА", "Нажми на реактор и произнеси команду")
         handleWakeIntent(intent)
+        handleAssistantIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWakeIntent(intent)
+        handleAssistantIntent(intent)
+    }
+
+    private fun handleAssistantIntent(source: Intent?) {
+        if (source?.action != ACTION_ASSISTANT_LAUNCH) return
+        source.action = Intent.ACTION_MAIN
+        dashboard.setStatus("СИСТЕМНЫЙ ВЫЗОВ", "J.A.R.V.I.S. готов. Нажми микрофон для голосовой команды.")
     }
 
     private fun handleWakeIntent(source: Intent?) {
@@ -157,7 +167,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showControlSettings() {
-        val choices = arrayOf("Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.", "Возможности помощника", "Каталог навыков")
+        val choices = arrayOf("Настроить голос", "Цвет интерфейса", "Информация о J.A.R.V.I.S.", "Возможности помощника", "Каталог навыков", "Назначить помощником Android")
         AlertDialog.Builder(this).setTitle("Панель управления")
             .setItems(choices) { _, index ->
                 when (index) {
@@ -170,10 +180,53 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         .setMessage("Открытие приложений, погода, время и дата, таймер, будильник, калькулятор, навигация, поиск музыки, заметки и история диалога.")
                         .setPositiveButton("Понятно", null).show()
                     4 -> showSkillsCatalog()
+                    5 -> requestAssistantRole()
                 }
             }.setNegativeButton("Отмена", null).show()
     }
 
+
+    private fun requestAssistantRole() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            AlertDialog.Builder(this).setTitle("Недоступно")
+                .setMessage("Выбор помощника через системную роль доступен начиная с Android 10.")
+                .setPositiveButton("Понятно", null).show()
+            return
+        }
+        val roles = getSystemService(android.app.role.RoleManager::class.java)
+        if (roles == null || !roles.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+            dashboard.setStatus("РОЛЬ НЕДОСТУПНА", "Эта прошивка не предоставляет выбор стороннего помощника.")
+            return
+        }
+        if (roles.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+            dashboard.setStatus("J.A.R.V.I.S. ВЫБРАН", "Он уже назначен системным помощником.")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Системный помощник Android")
+            .setMessage("Можно назначить J.A.R.V.I.S. помощником по системному вызову. Android покажет собственное окно подтверждения. Это не включает скрытую запись: микрофон должен быть явно запущен, а его работу будет показывать уведомление. Поддержка пробуждения при заблокированном экране зависит от прошивки.")
+            .setNegativeButton("Не сейчас", null)
+            .setPositiveButton("Продолжить") { _, _ ->
+                try {
+                    startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT), REQUEST_ASSISTANT_ROLE)
+                } catch (e: Exception) {
+                    dashboard.setStatus("НЕ УДАЛОСЬ ОТКРЫТЬ НАСТРОЙКУ", e.message ?: "Системная ошибка")
+                }
+            }.show()
+    }
+
+    @Deprecated("Deprecated by Android; retained for API 26 compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_ASSISTANT_ROLE) {
+            val roles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(android.app.role.RoleManager::class.java) else null
+            val held = roles?.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) == true
+            dashboard.setStatus(
+                if (held) "J.A.R.V.I.S. НАЗНАЧЕН" else "НАЗНАЧЕНИЕ ОТМЕНЕНО",
+                if (held) "Системный вызов помощника теперь направляется в J.A.R.V.I.S." else "Системный помощник не изменён."
+            )
+        }
+    }
 
     private fun showSkillsCatalog() {
         val descriptions = skillRegistry.availableSkills.map { "• " + it.description }
